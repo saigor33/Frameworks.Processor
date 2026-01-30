@@ -44,7 +44,25 @@ namespace Frameworks.Processor
                 state = State.InProgress;
             }
 
-            MoveInternal();
+            try
+            {
+                MoveInternal();
+            }
+            catch (Exception e)
+            {
+                foreach (IEnumerator enumerator in _enumerators)
+                {
+                    // Compiler generate class for iterate pattern.
+                    // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
+                    // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
+                    ((IDisposable)enumerator).Dispose();
+                }
+
+                // todo: cache exception
+                _onException?.Invoke(e);
+                state = State.Finished;
+                return;
+            }
 
             if (_enumerators.Count == 0)
             {
