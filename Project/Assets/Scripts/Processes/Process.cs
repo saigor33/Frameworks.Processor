@@ -21,33 +21,34 @@ namespace Frameworks.Processor
             }
         }
 
-        public State state => _state;
+        public State state { get; private set; } = State.WaitStart;
 
+        readonly Action<Exception> _onException;
         readonly Stack<IEnumerator> _enumerators = new();
-        State _state = State.WaitStart;
 
-        public Process(IEnumerator enumerator)
+        public Process(IEnumerator enumerator, Action<Exception> onException = null)
         {
+            _onException = onException;
             _enumerators.Push(enumerator);
         }
 
         public void Move()
         {
-            if (_state == State.Finished)
+            if (state == State.Finished)
             {
                 throw new Exception(message: "Frameworks.Processor: process already finished");
             }
 
-            if (_state == State.WaitStart)
+            if (state == State.WaitStart)
             {
-                _state = State.InProgress;
+                state = State.InProgress;
             }
 
             MoveInternal();
 
             if (_enumerators.Count == 0)
             {
-                _state = State.Finished;
+                state = State.Finished;
             }
         }
 
