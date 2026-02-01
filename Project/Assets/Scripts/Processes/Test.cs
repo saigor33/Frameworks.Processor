@@ -26,15 +26,13 @@ namespace Frameworks.Processor
 
             // ((IDisposable)enumerator).Dispose();
 
-            var process = new Process(Process1Wrapper());
+            var serialProcessor = new SerialProcessor(new DefaultExceptionLogger());
+            serialProcessor.StartProcess(Process1Wrapper());
+            serialProcessor.StartProcess(Process1Wrapper());
 
-            // когда должно выполнится:
-            // стандартное завершение
-            // краш во вложенном методе
-            while (process.state != Processor.Process.State.Finished)
+            while (!serialProcessor.isQueueEmpty)
             {
-                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {nameof(ExecuteTest)} Move");
-                process.Move();
+                serialProcessor.Update();
             }
 
             // утечка:

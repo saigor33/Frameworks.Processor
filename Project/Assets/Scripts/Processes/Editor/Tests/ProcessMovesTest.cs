@@ -48,7 +48,7 @@ namespace Frameworks.Processor.Editor
         {
             _testValue = 0;
 
-            var process = new Process(enumerator);
+            var process = new Process(enumerator, defaultExceptionLogger: null); // todo: need add logger hook
             for (int i = 0; i < movesCount; i++)
             {
                 process.Move();

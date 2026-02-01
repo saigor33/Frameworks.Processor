@@ -23,11 +23,15 @@ namespace Frameworks.Processor
 
         public State state { get; private set; } = State.WaitStart;
 
+        readonly IDefaultExceptionLogger _defaultExceptionLogger;
         readonly Action<Exception> _onException;
         readonly Stack<IEnumerator> _enumerators = new();
 
-        public Process(IEnumerator enumerator, Action<Exception> onException = null)
+        public Process(IEnumerator enumerator,
+            IDefaultExceptionLogger defaultExceptionLogger,
+            Action<Exception> onException = null)
         {
+            _defaultExceptionLogger = defaultExceptionLogger;
             _onException = onException;
             _enumerators.Push(enumerator);
         }
@@ -59,7 +63,15 @@ namespace Frameworks.Processor
                 }
 
                 // todo: cache exception
-                _onException?.Invoke(e);
+                if (_onException == null)
+                {
+                    _defaultExceptionLogger.Log(e);
+                }
+                else
+                {
+                    _onException?.Invoke(e);
+                }
+
                 state = State.Finished;
                 return;
             }
