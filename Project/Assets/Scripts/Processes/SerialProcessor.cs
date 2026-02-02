@@ -72,7 +72,7 @@ namespace Frameworks.Processor
         {
             bool needExecuteProcess = _processQueue.Count == 0;
 
-            var processAborter = new ProcessAborter();
+            var processAborter = new ProcessAborter(); // create factory
             var cancellationToken = new CancellationToken();
 
             IEnumerator enumerator = enumeratorFunc(processAborter, cancellationToken);
