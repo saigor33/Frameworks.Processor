@@ -2,7 +2,7 @@
 
 namespace Frameworks.Processor
 {
-    class DefaultExceptionLogger : IDefaultExceptionLogger
+    public class DefaultExceptionLogger : IDefaultExceptionLogger
     {
         public void Log(Exception exception)
         {

@@ -3,7 +3,7 @@ using System.Collections;
 
 namespace Frameworks.Processor
 {
-    static class SerialProcessorExtensions
+    public static class SerialProcessorExtensions
     {
         public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
             Func<IEnumerator> enumeratorFunc)

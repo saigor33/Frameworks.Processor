@@ -6,7 +6,7 @@ namespace Frameworks.Processor
 {
     class ProcessAbortException : Exception { }
 
-    interface ICancellationToken
+    public interface ICancellationToken
     {
         bool isCancelRequested { get; }
     }
@@ -21,7 +21,7 @@ namespace Frameworks.Processor
         }
     }
 
-    interface IProcessAborter
+    public interface IProcessAborter
     {
         void ThrowAbortException();
     }
@@ -34,7 +34,7 @@ namespace Frameworks.Processor
         }
     }
 
-    interface IProcessHandler
+    public interface IProcessHandler
     {
         void RequestCancel();
     }
@@ -56,7 +56,7 @@ namespace Frameworks.Processor
         }
     }
 
-    class SerialProcessor
+    public class SerialProcessor
     {
         public bool isQueueEmpty => _processQueue.Count == 0;
 
