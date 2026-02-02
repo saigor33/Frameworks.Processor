@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Frameworks.Processor
 {
-    public class Process
+    public class Process // todo: use internal modifier
     {
         public enum State
         {
@@ -24,14 +24,20 @@ namespace Frameworks.Processor
         public State state { get; private set; } = State.WaitStart;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
+        readonly ProcessAborter _processAborter;
+        readonly CancellationToken _cancellationToken;
         readonly Action<Exception> _onException;
         readonly Stack<IEnumerator> _enumerators = new();
 
-        public Process(IEnumerator enumerator,
-            IDefaultExceptionLogger defaultExceptionLogger,
+        public Process(IDefaultExceptionLogger defaultExceptionLogger,
+            ProcessAborter processAborter,
+            CancellationToken cancellationToken,
+            IEnumerator enumerator,
             Action<Exception> onException = null)
         {
             _defaultExceptionLogger = defaultExceptionLogger;
+            _processAborter = processAborter;
+            _cancellationToken = cancellationToken;
             _onException = onException;
             _enumerators.Push(enumerator);
         }
@@ -62,14 +68,17 @@ namespace Frameworks.Processor
                     ((IDisposable)enumerator).Dispose();
                 }
 
-                // todo: cache exception
-                if (_onException == null)
+                if (e is not ProcessAbortException)
                 {
-                    _defaultExceptionLogger.Log(e);
-                }
-                else
-                {
-                    _onException?.Invoke(e);
+                    // todo: cache exception
+                    if (_onException == null)
+                    {
+                        _defaultExceptionLogger.Log(e);
+                    }
+                    else
+                    {
+                        _onException?.Invoke(e);
+                    }
                 }
 
                 state = State.Finished;

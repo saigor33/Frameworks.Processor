@@ -48,7 +48,14 @@ namespace Frameworks.Processor.Editor
         {
             _testValue = 0;
 
-            var process = new Process(enumerator, defaultExceptionLogger: null); // todo: need add logger hook
+            var processAborter = new ProcessAborter();
+            var cancellationToken = new CancellationToken();
+            var process = new Process(
+                defaultExceptionLogger: null,
+                processAborter,
+                cancellationToken,
+                enumerator
+            ); // todo: need add logger hook
             for (int i = 0; i < movesCount; i++)
             {
                 process.Move();
