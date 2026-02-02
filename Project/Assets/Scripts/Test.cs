@@ -11,7 +11,8 @@ namespace Frameworks.Processor
         [ContextMenu(itemName: "ExecuteTest")]
         void ExecuteTest()
         {
-            var serialProcessor = new SerialProcessor(new DefaultExceptionLogger());
+            var processFactory = new ProcessFactory(new DefaultExceptionLogger());
+            var serialProcessor = new SerialProcessor(processFactory);
 
             IProcessHandler processHandler1 = serialProcessor.StartProcess(Process2Wrapper);
             IProcessHandler processHandler2 = serialProcessor.StartProcess(Process2Wrapper);

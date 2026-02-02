@@ -60,23 +60,19 @@ namespace Frameworks.Processor
     {
         public bool isQueueEmpty => _processQueue.Count == 0;
 
-        readonly IDefaultExceptionLogger _defaultExceptionLogger;
         readonly LinkedList<Process> _processQueue = new();
+        readonly ProcessFactory _processFactory;
 
-        public SerialProcessor(IDefaultExceptionLogger defaultExceptionLogger)
+        public SerialProcessor(ProcessFactory processFactory)
         {
-            _defaultExceptionLogger = defaultExceptionLogger;
+            _processFactory = processFactory;
         }
 
         internal Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
         {
             bool needExecuteProcess = _processQueue.Count == 0;
 
-            var processAborter = new ProcessAborter(); // create factory
-            var cancellationToken = new CancellationToken();
-
-            IEnumerator enumerator = enumeratorFunc(processAborter, cancellationToken);
-            var process = new Process(_defaultExceptionLogger, processAborter, cancellationToken, enumerator);
+            Process process = _processFactory.CreateProcess(enumeratorFunc);
             _processQueue.AddLast(process);
 
             if (needExecuteProcess)
