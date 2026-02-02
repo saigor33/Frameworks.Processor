@@ -13,12 +13,21 @@ namespace Frameworks.Processor
             Finished
         }
 
-        class UnhandledTypeException : Exception
+        class UnhandledYieldReturnTypeException : Exception
         {
-            public UnhandledTypeException(Type type) : base(message: "Frameworks.Processor: Unhandled type")
+            public UnhandledYieldReturnTypeException(Type type) : base(
+                message: "Frameworks.Processor: Unhandled yield return type"
+            )
             {
                 base.Data.Add(key: "TypeFullName", type.FullName);
             }
+        }
+
+        class UnsupportedIEnumerableYieldReturnTypeException : Exception
+        {
+            public UnsupportedIEnumerableYieldReturnTypeException() : base(
+                message: "Frameworks.Processor: Unsupported IEnumerable yield return type"
+            ) { }
         }
 
         public State state { get; private set; } = State.WaitStart;
@@ -129,11 +138,17 @@ namespace Frameworks.Processor
                     {
                         case null:
                             return;
+                        case IEnumerable:
+                            // IEnumerable method as yield return value is not supported.
+                            // IEnumerable object implemented IEnumerator, therefore current object can be pass IEnumerator.
+                            // The MoveNext() method is not working correctly for IEnumerable.
+                            // "case IEnumerable" should be before "case IEnumerator".
+                            throw new UnsupportedIEnumerableYieldReturnTypeException();
                         case IEnumerator enumerator:
                             _enumerators.Push(enumerator);
                             break;
                         default:
-                            throw new UnhandledTypeException(current.GetType());
+                            throw new UnhandledYieldReturnTypeException(current.GetType());
                     }
                 }
                 else
