@@ -6,9 +6,20 @@ namespace Frameworks.Processor
 {
     class ProcessAbortException : Exception { }
 
-    interface ICancellationToken { }
+    interface ICancellationToken
+    {
+        bool isCancelRequested { get; }
+    }
 
-    public class CancellationToken : ICancellationToken { }
+    public class CancellationToken : ICancellationToken
+    {
+        public bool isCancelRequested { get; private set; }
+
+        public void RequestCancel()
+        {
+            isCancelRequested = true;
+        }
+    }
 
     interface IProcessAborter
     {
@@ -23,19 +34,41 @@ namespace Frameworks.Processor
         }
     }
 
+    interface IProcessHandler
+    {
+        void RequestCancel();
+    }
+
+    class ProcessHandler : IProcessHandler
+    {
+        readonly SerialProcessor _serialProcessor;
+        readonly Process _process;
+
+        public ProcessHandler(SerialProcessor serialProcessor, Process process)
+        {
+            _serialProcessor = serialProcessor;
+            _process = process;
+        }
+
+        public void RequestCancel()
+        {
+            _serialProcessor.RequestCancelProcess(_process);
+        }
+    }
+
     class SerialProcessor
     {
         public bool isQueueEmpty => _processQueue.Count == 0;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
-        readonly Queue<Process> _processQueue = new();
+        readonly LinkedList<Process> _processQueue = new();
 
         public SerialProcessor(IDefaultExceptionLogger defaultExceptionLogger)
         {
             _defaultExceptionLogger = defaultExceptionLogger;
         }
 
-        public void StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        internal Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
         {
             bool needExecuteProcess = _processQueue.Count == 0;
 
@@ -44,11 +77,22 @@ namespace Frameworks.Processor
 
             IEnumerator enumerator = enumeratorFunc(processAborter, cancellationToken);
             var process = new Process(_defaultExceptionLogger, processAborter, cancellationToken, enumerator);
-            _processQueue.Enqueue(process);
+            _processQueue.AddLast(process);
 
             if (needExecuteProcess)
             {
                 UpdateCurrentProcess();
+            }
+
+            return process;
+        }
+
+        public void RequestCancelProcess(Process process)
+        {
+            Process.State processStateAfterStopRequest = process.RequestCancel();
+            if (processStateAfterStopRequest == Process.State.Finished)
+            {
+                _processQueue.Remove(process);
             }
         }
 
@@ -66,12 +110,12 @@ namespace Frameworks.Processor
 
         Process.State UpdateCurrentProcess()
         {
-            Process currentProcess = _processQueue.Peek();
+            Process currentProcess = _processQueue.First.Value;
             currentProcess.Move();
 
             if (currentProcess.state == Process.State.Finished)
             {
-                _processQueue.Dequeue();
+                _processQueue.RemoveFirst();
             }
 
             return currentProcess.state;

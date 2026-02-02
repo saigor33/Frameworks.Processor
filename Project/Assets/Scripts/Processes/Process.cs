@@ -60,13 +60,9 @@ namespace Frameworks.Processor
             }
             catch (Exception e)
             {
-                foreach (IEnumerator enumerator in _enumerators)
-                {
-                    // Compiler generate class for iterate pattern.
-                    // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
-                    // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
-                    ((IDisposable)enumerator).Dispose();
-                }
+                HandleDisposeEnumerators();
+
+                state = State.Finished;
 
                 if (e is not ProcessAbortException)
                 {
@@ -80,14 +76,43 @@ namespace Frameworks.Processor
                         _onException?.Invoke(e);
                     }
                 }
+                else
+                {
+                    UnityEngine.Debug.LogWarning($"#{UnityEngine.Time.frameCount}: Process aborted");
+                }
 
-                state = State.Finished;
                 return;
             }
 
             if (_enumerators.Count == 0)
             {
                 state = State.Finished;
+            }
+        }
+
+        public State RequestCancel()
+        {
+            if (state == State.InProgress) // todo: InProgressAndMove
+            {
+                _cancellationToken.RequestCancel();
+            }
+            else
+            {
+                HandleDisposeEnumerators();
+                state = State.Finished;
+            }
+
+            return state;
+        }
+
+        void HandleDisposeEnumerators()
+        {
+            foreach (IEnumerator enumerator in _enumerators)
+            {
+                // Compiler generate class for iterate pattern.
+                // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
+                // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
+                ((IDisposable)enumerator).Dispose();
             }
         }
 

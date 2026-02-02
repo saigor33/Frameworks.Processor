@@ -6,13 +6,15 @@ namespace Frameworks.Processor
 {
     public class Test : MonoBehaviour
     {
+        bool _process2WrapperCancelReached;
+
         [ContextMenu(itemName: "ExecuteTest")]
         void ExecuteTest()
         {
             var serialProcessor = new SerialProcessor(new DefaultExceptionLogger());
 
-            serialProcessor.StartProcess(Process2Wrapper);
-            serialProcessor.StartProcess(Process2Wrapper);
+            IProcessHandler processHandler1 = serialProcessor.StartProcess(Process2Wrapper);
+            IProcessHandler processHandler2 = serialProcessor.StartProcess(Process2Wrapper);
 
             // serialProcessor.StartProcess(Process1Wrapper());
 
@@ -31,6 +33,12 @@ namespace Frameworks.Processor
 
             while (!serialProcessor.isQueueEmpty)
             {
+                if (_process2WrapperCancelReached)
+                {
+                    processHandler1.RequestCancel();
+                    _process2WrapperCancelReached = false;
+                }
+
                 serialProcessor.Update();
             }
 
@@ -49,9 +57,21 @@ namespace Frameworks.Processor
             }
         }
 
-        IEnumerator Process2Wrapper(IProcessAborter processAborter)
+        IEnumerator Process2Wrapper(IProcessAborter processAborter, ICancellationToken cancellationToken)
         {
             Debug.Log($"#{Time.frameCount}: {nameof(Process2Wrapper)} enter");
+
+            yield return null;
+
+            _process2WrapperCancelReached = true;
+
+            yield return null;
+
+            if (cancellationToken.isCancelRequested)
+            {
+                processAborter.ThrowAbortException();
+            }
+
             try
             {
                 yield return Process2(processAborter, prefix: "\t");
@@ -68,32 +88,19 @@ namespace Frameworks.Processor
         {
             Debug.Log($"#{Time.frameCount}:{prefix} {nameof(Process2)} enter");
 
-            try
+            for (int i = 0; i < 5; i++)
             {
-                for (int i = 0; i < 5; i++)
+                Debug.Log($"#{Time.frameCount}:{prefix} {nameof(Process2)} i={i}");
+
+                if (i == 3)
                 {
-                    Debug.Log($"#{Time.frameCount}:{prefix} {nameof(Process2)} i={i}");
-
-                    if (i == 3)
-                    {
-                        processAborter.ThrowAbortException();
-                    }
-
-                    // yield return null;
+                    processAborter.ThrowAbortException();
                 }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"#{Time.frameCount}: {prefix} {nameof(Process2)} catch {e.Message}");
-                throw;
-            }
-            finally
-            {
-                Debug.Log($"#{Time.frameCount}: {prefix} {nameof(Process2)} finally");
+
+                yield return null;
             }
 
             Debug.Log($"#{Time.frameCount}:{prefix} {nameof(Process2)} exit");
-            yield break;
         }
 
         IEnumerator Process1Wrapper()

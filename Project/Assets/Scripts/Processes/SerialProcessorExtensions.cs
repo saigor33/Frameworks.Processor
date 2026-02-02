@@ -5,21 +5,32 @@ namespace Frameworks.Processor
 {
     static class SerialProcessorExtensions
     {
-        public static void StartProcess(this SerialProcessor serialProcessor, Func<IEnumerator> enumeratorFunc)
+        public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
+            Func<IEnumerator> enumeratorFunc)
         {
-            serialProcessor.StartProcess((_, _) => enumeratorFunc());
+            Process process = serialProcessor.StartProcess((_, _) => enumeratorFunc());
+            return new ProcessHandler(serialProcessor, process);
         }
 
-        public static void StartProcess(this SerialProcessor serialProcessor,
+        public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
             Func<IProcessAborter, IEnumerator> enumeratorFunc)
         {
-            serialProcessor.StartProcess((processAborter, _) => enumeratorFunc(processAborter));
+            Process process = serialProcessor.StartProcess((processAborter, _) => enumeratorFunc(processAborter));
+            return new ProcessHandler(serialProcessor, process);
         }
 
-        public static void StartProcess(this SerialProcessor serialProcessor,
+        public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
             Func<ICancellationToken, IEnumerator> enumeratorFunc)
         {
-            serialProcessor.StartProcess((_, cancellationToken) => enumeratorFunc(cancellationToken));
+            Process process = serialProcessor.StartProcess((_, cancellationToken) => enumeratorFunc(cancellationToken));
+            return new ProcessHandler(serialProcessor, process);
+        }
+
+        public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
+            Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        {
+            Process process = serialProcessor.StartProcess(enumeratorFunc);
+            return new ProcessHandler(serialProcessor, process);
         }
     }
 }
