@@ -4,58 +4,6 @@ using System.Collections.Generic;
 
 namespace Frameworks.Processor
 {
-    class ProcessAbortException : Exception { }
-
-    public interface ICancellationToken
-    {
-        bool isCancelRequested { get; }
-    }
-
-    public class CancellationToken : ICancellationToken
-    {
-        public bool isCancelRequested { get; private set; }
-
-        public void RequestCancel()
-        {
-            isCancelRequested = true;
-        }
-    }
-
-    public interface IProcessAborter
-    {
-        void ThrowAbortException();
-    }
-
-    public class ProcessAborter : IProcessAborter
-    {
-        public void ThrowAbortException()
-        {
-            throw new ProcessAbortException();
-        }
-    }
-
-    public interface IProcessHandler
-    {
-        void RequestCancel();
-    }
-
-    class ProcessHandler : IProcessHandler
-    {
-        readonly SerialProcessor _serialProcessor;
-        readonly Process _process;
-
-        public ProcessHandler(SerialProcessor serialProcessor, Process process)
-        {
-            _serialProcessor = serialProcessor;
-            _process = process;
-        }
-
-        public void RequestCancel()
-        {
-            _serialProcessor.RequestCancelProcess(_process);
-        }
-    }
-
     public class SerialProcessor
     {
         public bool isQueueEmpty => _processQueue.Count == 0;
