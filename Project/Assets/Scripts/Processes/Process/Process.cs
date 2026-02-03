@@ -9,8 +9,8 @@ namespace Frameworks.Processor
     {
         public enum State
         {
-            WaitStart,
-            InProgress,
+            WaitNextMove,
+            Moving,
             Finished
         }
 
@@ -31,7 +31,7 @@ namespace Frameworks.Processor
             ) { }
         }
 
-        public State state { get; private set; } = State.WaitStart;
+        public State state { get; private set; } = State.WaitNextMove;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
         readonly ProcessAborter _processAborter;
@@ -54,15 +54,13 @@ namespace Frameworks.Processor
 
         public void Move()
         {
-            if (state == State.Finished)
+            state = state switch
             {
-                throw new Exception(message: "Frameworks.Processor: process already finished");
-            }
-
-            if (state == State.WaitStart)
-            {
-                state = State.InProgress;
-            }
+                State.Finished => throw new Exception(message: "Frameworks.Processor: process already finished"),
+                State.Moving => throw new Exception(message: "Frameworks.Processor: process already moving"),
+                State.WaitNextMove => State.Moving,
+                _ => state
+            };
 
             try
             {
@@ -99,15 +97,15 @@ namespace Frameworks.Processor
                 return;
             }
 
-            if (_enumerators.Count == 0)
-            {
-                state = State.Finished;
-            }
+            bool allMovesExecuted = _enumerators.Count == 0;
+            state = allMovesExecuted
+                ? State.Finished
+                : State.WaitNextMove;
         }
 
         public State RequestCancel()
         {
-            if (state == State.InProgress) // todo: InProgressAndMove
+            if (state == State.Moving)
             {
                 _cancellationToken.RequestCancel();
             }
