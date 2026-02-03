@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 
 namespace Frameworks.Processor
 {
@@ -67,22 +68,27 @@ namespace Frameworks.Processor
             {
                 MoveInternal();
             }
-            catch (Exception e)
+            catch (Exception exception)
             {
                 HandleDisposeEnumerators();
 
                 state = State.Finished;
 
-                if (e is not ProcessAbortException)
+                if (exception is not ProcessAbortException)
                 {
+                    exception.Data.Add(
+                        key: "FullProcessStackTrace",
+                        CollectCurrentEnumeratorsStackTraceWithException(exception)
+                    );
+
                     // todo: cache exception
                     if (_onException == null)
                     {
-                        _defaultExceptionLogger.Log(e);
+                        _defaultExceptionLogger.Log(exception);
                     }
                     else
                     {
-                        _onException?.Invoke(e);
+                        _onException?.Invoke(exception);
                     }
                 }
                 else
@@ -160,6 +166,30 @@ namespace Frameworks.Processor
                     }
                 }
             }
+        }
+
+        string CollectCurrentEnumeratorsStackTraceWithException(Exception exception)
+        {
+            var stringBuilder = new StringBuilder();
+
+            stringBuilder.AppendLine(exception.StackTrace);
+            stringBuilder.AppendLine(value: "<StackTrace from exception:>");
+            stringBuilder.AppendLine(CollectCurrentEnumeratorsStackTrace());
+
+            return $"{stringBuilder}{exception}";
+        }
+
+        string CollectCurrentEnumeratorsStackTrace()
+        {
+            var stringBuilder = new StringBuilder();
+            foreach (IEnumerator enumerator in _enumerators)
+            {
+                stringBuilder.AppendLine(enumerator.ToString());
+            }
+
+            stringBuilder.AppendLine(value: "<Restored StackTrace from enumerators (shown only IEnumerator methods):>");
+
+            return $"{stringBuilder}";
         }
     }
 }

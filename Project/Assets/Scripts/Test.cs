@@ -14,8 +14,10 @@ namespace Frameworks.Processor
             var processFactory = new ProcessFactory(new DefaultExceptionLogger());
             var serialProcessor = new SerialProcessor(processFactory);
 
-            IProcessHandler processHandler1 = serialProcessor.StartProcess(Process2Wrapper);
-            IProcessHandler processHandler2 = serialProcessor.StartProcess(Process2Wrapper);
+            serialProcessor.StartProcess(RootProcess);
+
+            // IProcessHandler processHandler1 = serialProcessor.StartProcess(Process2Wrapper);
+            // IProcessHandler processHandler2 = serialProcessor.StartProcess(Process2Wrapper);
 
             // serialProcessor.StartProcess(Process1Wrapper());
 
@@ -34,11 +36,11 @@ namespace Frameworks.Processor
 
             while (!serialProcessor.isQueueEmpty)
             {
-                if (_process2WrapperCancelReached)
-                {
-                    processHandler1.RequestCancel();
-                    _process2WrapperCancelReached = false;
-                }
+                // if (_process2WrapperCancelReached)
+                // {
+                //     processHandler1.RequestCancel();
+                //     _process2WrapperCancelReached = false;
+                // }
 
                 serialProcessor.Update();
             }
@@ -47,6 +49,33 @@ namespace Frameworks.Processor
             // Если IEnumerator отменили, но там уже был начат процесс, а в finally освобождение ресурсов
 
             Debug.Log($"#{Time.frameCount}: Done");
+        }
+
+        IEnumerator RootProcess()
+        {
+            yield return null;
+            yield return InnerProcess1();
+        }
+
+        IEnumerator InnerProcess1()
+        {
+            yield return InnerProcess2();
+        }
+
+        IEnumerator InnerProcess2()
+        {
+            yield return InnerProcess3();
+        }
+
+        IEnumerator InnerProcess3()
+        {
+            yield return InnerProcess4();
+        }
+
+        IEnumerator InnerProcess4()
+        {
+            yield return null;
+            throw new Exception(message: "Test exception");
         }
 
         IEnumerator Process(string prefix)
