@@ -9,7 +9,7 @@ namespace Frameworks.Processor
             Func<IEnumerator> enumeratorFunc)
         {
             Process process = serialProcessor.StartProcess((_, _) => Execute(enumeratorFunc));
-            return new ProcessHandler(serialProcessor, process);
+            return new SerialProcessorProcessHandler(serialProcessor, process);
         }
 
         public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
@@ -18,7 +18,7 @@ namespace Frameworks.Processor
             Process process = serialProcessor.StartProcess((processAborter, _) =>
                 Execute(() => enumeratorFunc(processAborter))
             );
-            return new ProcessHandler(serialProcessor, process);
+            return new SerialProcessorProcessHandler(serialProcessor, process);
         }
 
         public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
@@ -27,7 +27,7 @@ namespace Frameworks.Processor
             Process process = serialProcessor.StartProcess((_, cancellationToken) =>
                 Execute(() => enumeratorFunc(cancellationToken))
             );
-            return new ProcessHandler(serialProcessor, process);
+            return new SerialProcessorProcessHandler(serialProcessor, process);
         }
 
         public static IProcessHandler StartProcess(this SerialProcessor serialProcessor,
@@ -36,7 +36,7 @@ namespace Frameworks.Processor
             Process process = serialProcessor.StartProcess((processAborter, cancellationToken) =>
                 Execute(() => enumeratorFunc(processAborter, cancellationToken))
             );
-            return new ProcessHandler(serialProcessor, process);
+            return new SerialProcessorProcessHandler(serialProcessor, process);
         }
 
         static IEnumerator Execute(Func<IEnumerator> enumeratorFunc)

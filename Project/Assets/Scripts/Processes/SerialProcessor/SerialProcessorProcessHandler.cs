@@ -2,7 +2,7 @@
 
 namespace Frameworks.Processor
 {
-    class ProcessHandler : IProcessHandler
+    class SerialProcessorProcessHandler : IProcessHandler
     {
         public ProcessState state => _process.state;
         public bool isFailed => _process.isFailed;
@@ -11,7 +11,7 @@ namespace Frameworks.Processor
         readonly SerialProcessor _serialProcessor;
         readonly Process _process;
 
-        public ProcessHandler(SerialProcessor serialProcessor, Process process)
+        public SerialProcessorProcessHandler(SerialProcessor serialProcessor, Process process)
         {
             _serialProcessor = serialProcessor;
             _process = process;
