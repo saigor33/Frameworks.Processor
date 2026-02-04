@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace Frameworks.Processor
 {
@@ -80,7 +81,7 @@ namespace Frameworks.Processor
                         HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
                     }
 
-                    UnityEngine.Debug.LogWarning($"#{UnityEngine.Time.frameCount}: Process aborted");
+                    Debug.LogWarning($"#{Time.frameCount}: Process aborted");
                 }
 
                 return;
@@ -90,31 +91,6 @@ namespace Frameworks.Processor
             state = allMovesExecuted
                 ? State.Finished
                 : State.WaitNextMove;
-        }
-
-        void HandleException(Exception exception)
-        {
-            // todo: cache exception
-            if (_onException == null)
-            {
-                _defaultExceptionLogger.Log(exception);
-            }
-            else
-            {
-                try
-                {
-                    _onException?.Invoke(exception);
-                }
-                catch (Exception externalException)
-                {
-                    _defaultExceptionLogger.Log(
-                        new ExternalErrorHandlingException(
-                            exception,
-                            externalException
-                        )
-                    );
-                }
-            }
         }
 
         public State RequestCancel()
@@ -137,32 +113,6 @@ namespace Frameworks.Processor
             }
 
             return state;
-        }
-
-        bool HandleDisposeEnumerators(out Exception[] enumeratorFinallyInterceptedExceptions)
-        {
-            List<Exception> resultExceptions = null;
-
-            foreach (IEnumerator enumerator in _enumerators)
-            {
-                try
-                {
-                    // Compiler generate class for iterate pattern.
-                    // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
-                    // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
-                    ((IDisposable)enumerator).Dispose();
-                }
-                catch (Exception exception)
-                {
-                    resultExceptions ??= new List<Exception>();
-                    resultExceptions.Add(exception);
-                }
-            }
-
-            enumeratorFinallyInterceptedExceptions = resultExceptions?.ToArray();
-            bool isDisposeSuccess = enumeratorFinallyInterceptedExceptions == null;
-
-            return isDisposeSuccess;
         }
 
         void MoveInternal()
@@ -198,6 +148,57 @@ namespace Frameworks.Processor
                     {
                         return;
                     }
+                }
+            }
+        }
+
+        bool HandleDisposeEnumerators(out Exception[] enumeratorFinallyInterceptedExceptions)
+        {
+            List<Exception> resultExceptions = null;
+
+            foreach (IEnumerator enumerator in _enumerators)
+            {
+                try
+                {
+                    // Compiler generate class for iterate pattern.
+                    // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
+                    // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
+                    ((IDisposable)enumerator).Dispose();
+                }
+                catch (Exception exception)
+                {
+                    resultExceptions ??= new List<Exception>();
+                    resultExceptions.Add(exception);
+                }
+            }
+
+            enumeratorFinallyInterceptedExceptions = resultExceptions?.ToArray();
+            bool isDisposeSuccess = enumeratorFinallyInterceptedExceptions == null;
+
+            return isDisposeSuccess;
+        }
+
+        void HandleException(Exception exception)
+        {
+            // todo: cache exception
+            if (_onException == null)
+            {
+                _defaultExceptionLogger.Log(exception);
+            }
+            else
+            {
+                try
+                {
+                    _onException?.Invoke(exception);
+                }
+                catch (Exception externalException)
+                {
+                    _defaultExceptionLogger.Log(
+                        new ExternalErrorHandlingException(
+                            exception,
+                            externalException
+                        )
+                    );
                 }
             }
         }
