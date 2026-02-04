@@ -8,13 +8,6 @@ namespace Frameworks.Processor
 {
     public class Process // todo: use internal modifier
     {
-        public enum State
-        {
-            WaitNextMove,
-            Moving,
-            Finished
-        }
-
         public State state { get; private set; } = State.WaitNextMove;
 
         public bool isFailed =>

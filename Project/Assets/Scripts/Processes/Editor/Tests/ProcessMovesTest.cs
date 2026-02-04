@@ -9,42 +9,42 @@ namespace Frameworks.Processor.Editor
         int _testValue;
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 0, Process.State.Finished)]
-        public void OnlyBreakTest(int movesCount, int targetValue, Process.State processState)
+        [TestCase(arg1: 0, arg2: 0, State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 0, State.Finished)]
+        public void OnlyBreakTest(int movesCount, int targetValue, State processState)
         {
             Execute(OnlyBreakProcess(), movesCount, targetValue, processState);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 0, Process.State.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 0, Process.State.Finished)]
-        public void OnlyReturnNullTest(int movesCount, int targetValue, Process.State processState)
+        [TestCase(arg1: 0, arg2: 0, State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 0, State.WaitNextMove)]
+        [TestCase(arg1: 2, arg2: 0, State.Finished)]
+        public void OnlyReturnNullTest(int movesCount, int targetValue, State processState)
         {
             Execute(OnlyReturnNullProcess(), movesCount, targetValue, processState);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 1, Process.State.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 2, Process.State.Finished)]
-        public void IncYieldIncTest(int movesCount, int targetValue, Process.State processState)
+        [TestCase(arg1: 0, arg2: 0, State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 1, State.WaitNextMove)]
+        [TestCase(arg1: 2, arg2: 2, State.Finished)]
+        public void IncYieldIncTest(int movesCount, int targetValue, State processState)
         {
             Execute(IncYieldIncProcess(), movesCount, targetValue, processState);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 1, Process.State.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 3, Process.State.WaitNextMove)]
-        [TestCase(arg1: 3, arg2: 4, Process.State.Finished)]
-        public void NestedIncYieldIncTwiceTest(int movesCount, int targetValue, Process.State processState)
+        [TestCase(arg1: 0, arg2: 0, State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 1, State.WaitNextMove)]
+        [TestCase(arg1: 2, arg2: 3, State.WaitNextMove)]
+        [TestCase(arg1: 3, arg2: 4, State.Finished)]
+        public void NestedIncYieldIncTwiceTest(int movesCount, int targetValue, State processState)
         {
             Execute(NestedIncYieldIncTwiceProcess(), movesCount, targetValue, processState);
         }
 
-        void Execute(IEnumerator enumerator, int movesCount, int targetValue, Process.State processState)
+        void Execute(IEnumerator enumerator, int movesCount, int targetValue, State processState)
         {
             _testValue = 0;
 
