@@ -14,43 +14,6 @@ namespace Frameworks.Processor
             Finished
         }
 
-        class UnhandledYieldReturnTypeException : Exception
-        {
-            public UnhandledYieldReturnTypeException(Type type) : base(
-                message: "Frameworks.Processor: Unhandled yield return type"
-            )
-            {
-                base.Data.Add(key: "TypeFullName", type.FullName);
-            }
-        }
-
-        class UnsupportedIEnumerableYieldReturnTypeException : Exception
-        {
-            public UnsupportedIEnumerableYieldReturnTypeException() : base(
-                message: "Frameworks.Processor: Unsupported IEnumerable yield return type"
-            ) { }
-        }
-
-        class DisposeEnumeratorsException : Exception
-        {
-            public DisposeEnumeratorsException(Exception[] enumeratorFinallyInterceptedExceptions) :
-                base(
-                    message: "Frameworks.Processor: Dispose enumerators exception",
-                    enumeratorFinallyInterceptedExceptions.Length > 1
-                        ? new AggregateException(enumeratorFinallyInterceptedExceptions)
-                        : enumeratorFinallyInterceptedExceptions[0]
-                ) { }
-        }
-
-        class ExternalErrorHandlingException : Exception
-        {
-            public ExternalErrorHandlingException(Exception originalException, Exception externalException) :
-                base(
-                    message: "Frameworks.Processor: Dispose enumerators exception",
-                    new AggregateException(originalException, externalException)
-                ) { }
-        }
-
         public State state { get; private set; } = State.WaitNextMove;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
