@@ -16,6 +16,18 @@ namespace Frameworks.Processor
             _processFactory = processFactory;
         }
 
+        public void Update()
+        {
+            while (_processQueue.Count > 0)
+            {
+                ProcessState processState = UpdateCurrentProcess();
+                if (processState != ProcessState.Finished)
+                {
+                    break;
+                }
+            }
+        }
+
         internal Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
         {
             bool needExecuteProcess = _processQueue.Count == 0;
@@ -31,24 +43,12 @@ namespace Frameworks.Processor
             return process;
         }
 
-        public void RequestCancelProcess(Process process)
+        internal void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)
             {
                 _processQueue.Remove(process);
-            }
-        }
-
-        public void Update()
-        {
-            while (_processQueue.Count > 0)
-            {
-                ProcessState processState = UpdateCurrentProcess();
-                if (processState != ProcessState.Finished)
-                {
-                    break;
-                }
             }
         }
 
