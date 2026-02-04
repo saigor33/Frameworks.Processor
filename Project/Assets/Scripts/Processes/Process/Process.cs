@@ -52,37 +52,10 @@ namespace Frameworks.Processor
             }
             catch (Exception exception)
             {
-                bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
-                    out Exception[] enumeratorFinallyInterceptedExceptions
-                );
-
+                Exception resultException = HandleInterruption(exception);
                 state = State.Finished;
 
-                if (exception is not ProcessAborter.ProcessAbortException)
-                {
-                    exception.Data.Add(
-                        key: "FullProcessStackTrace",
-                        CollectCurrentEnumeratorsStackTraceWithException(exception)
-                    );
-
-                    HandleException(
-                        isHandleDisposeEnumeratorsSuccess
-                            ? exception
-                            : new AggregateException(
-                                exception,
-                                new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions)
-                            )
-                    );
-                }
-                else
-                {
-                    if (!isHandleDisposeEnumeratorsSuccess)
-                    {
-                        HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
-                    }
-
-                    Debug.LogWarning($"#{Time.frameCount}: Process aborted");
-                }
+                ReportException(resultException);
 
                 return;
             }
@@ -153,20 +126,43 @@ namespace Frameworks.Processor
             }
         }
 
+        Exception HandleInterruption(Exception exception)
+        {
+            bool isDisposeSuccess = HandleDisposeEnumerators(
+                out DisposeEnumeratorsException disposeEnumeratorsException
+            );
+
+            if (exception is ProcessAborter.ProcessAbortException)
+            {
+                Debug.LogWarning($"#{Time.frameCount}: Process aborted");
+                return disposeEnumeratorsException;
+            }
+
+            string fullProcessStackTrace = CollectCurrentEnumeratorsStackTraceWithException(exception);
+            exception.Data.Add(key: "FullProcessStackTrace", fullProcessStackTrace);
+
+            return !isDisposeSuccess
+                ? new AggregateException(
+                    exception,
+                    disposeEnumeratorsException
+                )
+                : exception;
+        }
+
         void Cancel()
         {
             bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
-                out Exception[] enumeratorFinallyInterceptedExceptions
+                out DisposeEnumeratorsException disposeEnumeratorsException
             );
             state = State.Finished;
 
             if (!isHandleDisposeEnumeratorsSuccess)
             {
-                HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
+                ReportException(disposeEnumeratorsException);
             }
         }
 
-        bool HandleDisposeEnumerators(out Exception[] enumeratorFinallyInterceptedExceptions)
+        bool HandleDisposeEnumerators(out DisposeEnumeratorsException disposeEnumeratorsException)
         {
             List<Exception> resultExceptions = null;
 
@@ -186,13 +182,15 @@ namespace Frameworks.Processor
                 }
             }
 
-            enumeratorFinallyInterceptedExceptions = resultExceptions?.ToArray();
-            bool isDisposeSuccess = enumeratorFinallyInterceptedExceptions == null;
+            disposeEnumeratorsException = resultExceptions != null
+                ? new DisposeEnumeratorsException(resultExceptions.ToArray())
+                : null;
+            bool isDisposeSuccess = disposeEnumeratorsException == null;
 
             return isDisposeSuccess;
         }
 
-        void HandleException(Exception exception)
+        void ReportException(Exception exception)
         {
             // todo: cache exception
             if (_onException == null)
