@@ -9,7 +9,7 @@ namespace Frameworks.Processor.Editor
         int _testValue;
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitStart)]
+        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
         [TestCase(arg1: 1, arg2: 0, Process.State.Finished)]
         public void OnlyBreakTest(int movesCount, int targetValue, Process.State processState)
         {
@@ -17,8 +17,8 @@ namespace Frameworks.Processor.Editor
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitStart)]
-        [TestCase(arg1: 1, arg2: 0, Process.State.InProgress)]
+        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 0, Process.State.WaitNextMove)]
         [TestCase(arg1: 2, arg2: 0, Process.State.Finished)]
         public void OnlyReturnNullTest(int movesCount, int targetValue, Process.State processState)
         {
@@ -26,8 +26,8 @@ namespace Frameworks.Processor.Editor
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitStart)]
-        [TestCase(arg1: 1, arg2: 1, Process.State.InProgress)]
+        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 1, Process.State.WaitNextMove)]
         [TestCase(arg1: 2, arg2: 2, Process.State.Finished)]
         public void IncYieldIncTest(int movesCount, int targetValue, Process.State processState)
         {
@@ -35,9 +35,9 @@ namespace Frameworks.Processor.Editor
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, Process.State.WaitStart)]
-        [TestCase(arg1: 1, arg2: 1, Process.State.InProgress)]
-        [TestCase(arg1: 2, arg2: 3, Process.State.InProgress)]
+        [TestCase(arg1: 0, arg2: 0, Process.State.WaitNextMove)]
+        [TestCase(arg1: 1, arg2: 1, Process.State.WaitNextMove)]
+        [TestCase(arg1: 2, arg2: 3, Process.State.WaitNextMove)]
         [TestCase(arg1: 3, arg2: 4, Process.State.Finished)]
         public void NestedIncYieldIncTwiceTest(int movesCount, int targetValue, Process.State processState)
         {
