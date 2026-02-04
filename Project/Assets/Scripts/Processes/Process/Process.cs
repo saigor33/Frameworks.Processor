@@ -88,9 +88,18 @@ namespace Frameworks.Processor
             }
 
             bool allMovesExecuted = _enumerators.Count == 0;
-            state = allMovesExecuted
-                ? State.Finished
-                : State.WaitNextMove;
+            if (allMovesExecuted)
+            {
+                state = State.Finished;
+            }
+            else if (_cancellationToken.isCancelRequested)
+            {
+                Cancel();
+            }
+            else
+            {
+                state = State.WaitNextMove;
+            }
         }
 
         public State RequestCancel()
@@ -101,15 +110,7 @@ namespace Frameworks.Processor
             }
             else
             {
-                bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
-                    out Exception[] enumeratorFinallyInterceptedExceptions
-                );
-                state = State.Finished;
-
-                if (!isHandleDisposeEnumeratorsSuccess)
-                {
-                    HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
-                }
+                Cancel();
             }
 
             return state;
@@ -149,6 +150,19 @@ namespace Frameworks.Processor
                         return;
                     }
                 }
+            }
+        }
+
+        void Cancel()
+        {
+            bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
+                out Exception[] enumeratorFinallyInterceptedExceptions
+            );
+            state = State.Finished;
+
+            if (!isHandleDisposeEnumeratorsSuccess)
+            {
+                HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
             }
         }
 
