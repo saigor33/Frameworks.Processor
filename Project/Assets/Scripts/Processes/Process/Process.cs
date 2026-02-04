@@ -17,11 +17,22 @@ namespace Frameworks.Processor
 
         public State state { get; private set; } = State.WaitNextMove;
 
+        public bool isFailed =>
+            state != State.Finished
+                ? throw new Exception(message: "Frameworks.Processor: Process is busy")
+                : _exception != null;
+
+        public Exception exception =>
+            !isFailed
+                ? throw new Exception(message: "Frameworks.Processor: Process is not failed")
+                : exception;
+
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
         readonly ProcessAborter _processAborter;
         readonly CancellationToken _cancellationToken;
         readonly Action<Exception> _onException;
         readonly Stack<IEnumerator> _enumerators = new();
+        Exception _exception;
 
         public Process(IDefaultExceptionLogger defaultExceptionLogger,
             ProcessAborter processAborter,
@@ -53,8 +64,8 @@ namespace Frameworks.Processor
             catch (Exception exception)
             {
                 Exception resultException = HandleInterruption(exception);
+                _exception = resultException;
                 state = State.Finished;
-
                 ReportException(resultException);
 
                 return;
@@ -154,6 +165,7 @@ namespace Frameworks.Processor
             bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
                 out DisposeEnumeratorsException disposeEnumeratorsException
             );
+            _exception = disposeEnumeratorsException;
             state = State.Finished;
 
             if (!isHandleDisposeEnumeratorsSuccess)
@@ -192,7 +204,6 @@ namespace Frameworks.Processor
 
         void ReportException(Exception exception)
         {
-            // todo: cache exception
             if (_onException == null)
             {
                 _defaultExceptionLogger.Log(exception);
