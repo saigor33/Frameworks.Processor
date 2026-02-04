@@ -58,7 +58,7 @@ namespace Frameworks.Processor
 
                 state = State.Finished;
 
-                if (exception is not ProcessAbortException)
+                if (exception is not ProcessAborter.ProcessAbortException)
                 {
                     exception.Data.Add(
                         key: "FullProcessStackTrace",
