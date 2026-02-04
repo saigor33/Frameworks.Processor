@@ -14,25 +14,12 @@ namespace Frameworks.Processor
             var processFactory = new ProcessFactory(new DefaultExceptionLogger());
             var serialProcessor = new SerialProcessor(processFactory);
 
-            serialProcessor.StartProcess(RootProcess);
+            // ExceptionProcessTest2222(ExceptionProcessTest());
 
-            // IProcessHandler processHandler1 = serialProcessor.StartProcess(Process2Wrapper);
-            // IProcessHandler processHandler2 = serialProcessor.StartProcess(Process2Wrapper);
-
-            // serialProcessor.StartProcess(Process1Wrapper());
-
-            // IEnumerator enumerator = Process(prefix: "Test");
-            // UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}:ExecuteTest start enumerator");
-            // enumerator.MoveNext();
-            //
-            // // enumerator.
-            // // enumerator.Reset();
-            // ((IDisposable)enumerator).Dispose();
-            // UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: ExecuteTest after Dispose");
-            // enumerator.MoveNext();
-            // enumerator.MoveNext();
-            // enumerator.MoveNext();
-            // UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: ExecuteTest after MoveNext 2");
+            serialProcessor.StartProcess(ExceptionProcessTest);
+            serialProcessor.StartProcess(ExceptionProcessTest1);
+            serialProcessor.StartProcess(ExceptionProcessTest2);
+            serialProcessor.StartProcess(ExceptionProcessTest3);
 
             while (!serialProcessor.isQueueEmpty)
             {
@@ -45,10 +32,83 @@ namespace Frameworks.Processor
                 serialProcessor.Update();
             }
 
-            // утечка:
-            // Если IEnumerator отменили, но там уже был начат процесс, а в finally освобождение ресурсов
-
             Debug.Log($"#{Time.frameCount}: Done");
+        }
+
+        IEnumerator ExceptionProcessTest2222(IEnumerator e)
+        {
+            yield break;
+        }
+
+        IEnumerator ExceptionProcessTest()
+        {
+            string prefix = $"{nameof(ExceptionProcessTest)}";
+
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} enter");
+            throw new Exception(prefix);
+
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} exit");
+        }
+
+        IEnumerator ExceptionProcessTest1()
+        {
+            string prefix = $"{nameof(ExceptionProcessTest1)}";
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} enter");
+            try
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} try");
+                throw new Exception(prefix);
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} catch");
+                throw;
+            }
+
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} exit");
+        }
+
+        IEnumerator ExceptionProcessTest2()
+        {
+            string prefix = $"{nameof(ExceptionProcessTest2)}";
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} enter");
+            yield return null;
+
+            try
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} try");
+                throw new Exception($"{prefix}: from try");
+            }
+            finally
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} finally");
+                throw new Exception($"{prefix}: from finally");
+            }
+
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} exit");
+        }
+
+        IEnumerator ExceptionProcessTest3()
+        {
+            string prefix = $"{nameof(ExceptionProcessTest3)}";
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} enter");
+
+            yield return null;
+
+            try
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} try");
+                yield return ExceptionProcessTest2();
+            }
+            finally
+            {
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} finally start");
+                throw new Exception($"{prefix}: from finally");
+
+                UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} finally finish");
+            }
+
+            UnityEngine.Debug.Log($"#{UnityEngine.Time.frameCount}: {prefix} exit");
         }
 
         IEnumerator RootProcess()
@@ -75,6 +135,7 @@ namespace Frameworks.Processor
         IEnumerator InnerProcess4()
         {
             yield return null;
+
             throw new Exception(message: "Test exception");
         }
 

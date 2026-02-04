@@ -31,6 +31,26 @@ namespace Frameworks.Processor
             ) { }
         }
 
+        class DisposeEnumeratorsException : Exception
+        {
+            public DisposeEnumeratorsException(Exception[] enumeratorFinallyInterceptedExceptions) :
+                base(
+                    message: "Frameworks.Processor: Dispose enumerators exception",
+                    enumeratorFinallyInterceptedExceptions.Length > 1
+                        ? new AggregateException(enumeratorFinallyInterceptedExceptions)
+                        : enumeratorFinallyInterceptedExceptions[0]
+                ) { }
+        }
+
+        class ExternalErrorHandlingException : Exception
+        {
+            public ExternalErrorHandlingException(Exception originalException, Exception externalException) :
+                base(
+                    message: "Frameworks.Processor: Dispose enumerators exception",
+                    new AggregateException(originalException, externalException)
+                ) { }
+        }
+
         public State state { get; private set; } = State.WaitNextMove;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
@@ -68,7 +88,9 @@ namespace Frameworks.Processor
             }
             catch (Exception exception)
             {
-                HandleDisposeEnumerators();
+                bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
+                    out Exception[] enumeratorFinallyInterceptedExceptions
+                );
 
                 state = State.Finished;
 
@@ -79,18 +101,22 @@ namespace Frameworks.Processor
                         CollectCurrentEnumeratorsStackTraceWithException(exception)
                     );
 
-                    // todo: cache exception
-                    if (_onException == null)
-                    {
-                        _defaultExceptionLogger.Log(exception);
-                    }
-                    else
-                    {
-                        _onException?.Invoke(exception);
-                    }
+                    HandleException(
+                        isHandleDisposeEnumeratorsSuccess
+                            ? exception
+                            : new AggregateException(
+                                exception,
+                                new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions)
+                            )
+                    );
                 }
                 else
                 {
+                    if (!isHandleDisposeEnumeratorsSuccess)
+                    {
+                        HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
+                    }
+
                     UnityEngine.Debug.LogWarning($"#{UnityEngine.Time.frameCount}: Process aborted");
                 }
 
@@ -103,6 +129,31 @@ namespace Frameworks.Processor
                 : State.WaitNextMove;
         }
 
+        void HandleException(Exception exception)
+        {
+            // todo: cache exception
+            if (_onException == null)
+            {
+                _defaultExceptionLogger.Log(exception);
+            }
+            else
+            {
+                try
+                {
+                    _onException?.Invoke(exception);
+                }
+                catch (Exception externalException)
+                {
+                    _defaultExceptionLogger.Log(
+                        new ExternalErrorHandlingException(
+                            exception,
+                            externalException
+                        )
+                    );
+                }
+            }
+        }
+
         public State RequestCancel()
         {
             if (state == State.Moving)
@@ -111,22 +162,44 @@ namespace Frameworks.Processor
             }
             else
             {
-                HandleDisposeEnumerators();
+                bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
+                    out Exception[] enumeratorFinallyInterceptedExceptions
+                );
                 state = State.Finished;
+
+                if (!isHandleDisposeEnumeratorsSuccess)
+                {
+                    HandleException(new DisposeEnumeratorsException(enumeratorFinallyInterceptedExceptions));
+                }
             }
 
             return state;
         }
 
-        void HandleDisposeEnumerators()
+        bool HandleDisposeEnumerators(out Exception[] enumeratorFinallyInterceptedExceptions)
         {
+            List<Exception> resultExceptions = null;
+
             foreach (IEnumerator enumerator in _enumerators)
             {
-                // Compiler generate class for iterate pattern.
-                // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
-                // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
-                ((IDisposable)enumerator).Dispose();
+                try
+                {
+                    // Compiler generate class for iterate pattern.
+                    // Generated class implement IEnumerator, IEnumerator<object> and IDisposable
+                    // https://www.rsdn.org/?article/csharp/CSharp_Iterators.xml
+                    ((IDisposable)enumerator).Dispose();
+                }
+                catch (Exception exception)
+                {
+                    resultExceptions ??= new List<Exception>();
+                    resultExceptions.Add(exception);
+                }
             }
+
+            enumeratorFinallyInterceptedExceptions = resultExceptions?.ToArray();
+            bool isDisposeSuccess = enumeratorFinallyInterceptedExceptions == null;
+
+            return isDisposeSuccess;
         }
 
         void MoveInternal()

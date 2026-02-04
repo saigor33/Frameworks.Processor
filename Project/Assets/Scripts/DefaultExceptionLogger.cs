@@ -10,18 +10,41 @@ namespace Frameworks.Processor
     {
         public void Log(Exception exception)
         {
+            LogException(exception);
+
+            switch (exception)
+            {
+                case AggregateException aggregateException:
+                    foreach (Exception innerException in aggregateException.InnerExceptions)
+                    {
+                        Log(innerException);
+                    }
+
+                    break;
+                default:
+                    if (exception.InnerException != null)
+                    {
+                        Log(exception.InnerException);
+                    }
+
+                    break;
+            }
+        }
+
+        void LogException(Exception exception)
+        {
             var jsonSerializerOptions = new JsonSerializerOptions
             {
                 Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
                 WriteIndented = true
             };
             string dataJson = JsonSerializer.Serialize(exception.Data, jsonSerializerOptions);
-            string json = System.Text.RegularExpressions.Regex.Unescape(
-                dataJson
-            );
+            string json = System.Text.RegularExpressions.Regex.Unescape(dataJson);
+
             Debug.LogError(
-                $"#{Time.frameCount}: {exception.Message}, "
-                + $"Data ={json}"
+                $"#{Time.frameCount}: type={exception.GetType()}, message={exception.Message}\n"
+                + $"StackTrace=\n{exception.StackTrace},\n"
+                + $"Data=\n{json}"
             );
         }
     }
