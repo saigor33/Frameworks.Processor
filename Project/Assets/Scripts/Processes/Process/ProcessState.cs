@@ -1,6 +1,6 @@
 ﻿namespace Frameworks.Processor
 {
-    public enum State
+    public enum ProcessState
     {
         WaitNextMove,
         Moving,

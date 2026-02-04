@@ -8,10 +8,10 @@ namespace Frameworks.Processor
 {
     public class Process // todo: use internal modifier
     {
-        public State state { get; private set; } = State.WaitNextMove;
+        public ProcessState state { get; private set; } = ProcessState.WaitNextMove;
 
         public bool isFailed =>
-            state != State.Finished
+            state != ProcessState.Finished
                 ? throw new Exception(message: "Frameworks.Processor: Process is busy")
                 : _exception != null;
 
@@ -44,9 +44,9 @@ namespace Frameworks.Processor
         {
             state = state switch
             {
-                State.Finished => throw new Exception(message: "Frameworks.Processor: process already finished"),
-                State.Moving => throw new Exception(message: "Frameworks.Processor: process already moving"),
-                State.WaitNextMove => State.Moving,
+                ProcessState.Finished => throw new Exception(message: "Frameworks.Processor: process already finished"),
+                ProcessState.Moving => throw new Exception(message: "Frameworks.Processor: process already moving"),
+                ProcessState.WaitNextMove => ProcessState.Moving,
                 _ => state
             };
 
@@ -58,7 +58,7 @@ namespace Frameworks.Processor
             {
                 Exception resultException = HandleInterruption(exception);
                 _exception = resultException;
-                state = State.Finished;
+                state = ProcessState.Finished;
                 ReportException(resultException);
 
                 return;
@@ -67,7 +67,7 @@ namespace Frameworks.Processor
             bool allMovesExecuted = _enumerators.Count == 0;
             if (allMovesExecuted)
             {
-                state = State.Finished;
+                state = ProcessState.Finished;
             }
             else if (_cancellationToken.isCancelRequested)
             {
@@ -75,13 +75,13 @@ namespace Frameworks.Processor
             }
             else
             {
-                state = State.WaitNextMove;
+                state = ProcessState.WaitNextMove;
             }
         }
 
-        public State RequestCancel()
+        public ProcessState RequestCancel()
         {
-            if (state == State.Moving)
+            if (state == ProcessState.Moving)
             {
                 _cancellationToken.RequestCancel();
             }
@@ -159,7 +159,7 @@ namespace Frameworks.Processor
                 out DisposeEnumeratorsException disposeEnumeratorsException
             );
             _exception = disposeEnumeratorsException;
-            state = State.Finished;
+            state = ProcessState.Finished;
 
             if (!isHandleDisposeEnumeratorsSuccess)
             {

@@ -33,8 +33,8 @@ namespace Frameworks.Processor
 
         public void RequestCancelProcess(Process process)
         {
-            State processStateAfterStopRequest = process.RequestCancel();
-            if (processStateAfterStopRequest == State.Finished)
+            ProcessState processStateAfterStopRequest = process.RequestCancel();
+            if (processStateAfterStopRequest == ProcessState.Finished)
             {
                 _processQueue.Remove(process);
             }
@@ -44,20 +44,20 @@ namespace Frameworks.Processor
         {
             while (_processQueue.Count > 0)
             {
-                State processState = UpdateCurrentProcess();
-                if (processState != State.Finished)
+                ProcessState processState = UpdateCurrentProcess();
+                if (processState != ProcessState.Finished)
                 {
                     break;
                 }
             }
         }
 
-        State UpdateCurrentProcess()
+        ProcessState UpdateCurrentProcess()
         {
             Process currentProcess = _processQueue.First.Value;
             currentProcess.Move();
 
-            if (currentProcess.state == State.Finished)
+            if (currentProcess.state == ProcessState.Finished)
             {
                 _processQueue.RemoveFirst();
             }
