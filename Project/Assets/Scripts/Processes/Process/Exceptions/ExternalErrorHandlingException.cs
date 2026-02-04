@@ -2,7 +2,7 @@
 
 namespace Frameworks.Processor
 {
-    class ExternalErrorHandlingException : Exception
+    public class ExternalErrorHandlingException : Exception
     {
         public ExternalErrorHandlingException(Exception originalException, Exception externalException) :
             base(

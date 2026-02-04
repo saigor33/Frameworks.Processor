@@ -2,7 +2,7 @@
 
 namespace Frameworks.Processor
 {
-    class DisposeEnumeratorsException : Exception
+    public class DisposeEnumeratorsException : Exception
     {
         public DisposeEnumeratorsException(Exception[] enumeratorFinallyInterceptedExceptions) :
             base(
