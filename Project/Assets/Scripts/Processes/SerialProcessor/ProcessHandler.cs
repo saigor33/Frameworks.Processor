@@ -1,7 +1,13 @@
-﻿namespace Frameworks.Processor
+﻿using System;
+
+namespace Frameworks.Processor
 {
     class ProcessHandler : IProcessHandler
     {
+        public ProcessState state => _process.state;
+        public bool isFailed => _process.isFailed;
+        public Exception exception => _process.exception;
+
         readonly SerialProcessor _serialProcessor;
         readonly Process _process;
 
