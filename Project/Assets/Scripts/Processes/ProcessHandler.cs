@@ -2,24 +2,24 @@
 
 namespace Frameworks.Processor
 {
-    class SerialProcessorProcessHandler : IProcessHandler
+    class ProcessHandler<TProcessor> : IProcessHandler where TProcessor : BaseProcessor
     {
         public ProcessState state => _process.state;
         public bool isFailed => _process.isFailed;
         public Exception exception => _process.exception;
 
-        readonly SerialProcessor _serialProcessor;
+        readonly TProcessor _processor;
         readonly Process _process;
 
-        public SerialProcessorProcessHandler(SerialProcessor serialProcessor, Process process)
+        public ProcessHandler(TProcessor processor, Process process)
         {
-            _serialProcessor = serialProcessor;
+            _processor = processor;
             _process = process;
         }
 
         public void RequestCancel()
         {
-            _serialProcessor.RequestCancelProcess(_process);
+            _processor.RequestCancelProcess(_process);
         }
     }
 }

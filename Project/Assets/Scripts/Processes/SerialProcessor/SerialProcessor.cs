@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Frameworks.Processor
 {
-    public class SerialProcessor
+    public class SerialProcessor : BaseProcessor
     {
         public bool isQueueEmpty => _processQueue.Count == 0;
 
@@ -16,7 +16,7 @@ namespace Frameworks.Processor
             _processFactory = processFactory;
         }
 
-        public Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        public override Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
         {
             bool needExecuteProcess = _processQueue.Count == 0;
 
@@ -31,7 +31,7 @@ namespace Frameworks.Processor
             return process;
         }
 
-        public void Update()
+        public override void Update()
         {
             while (_processQueue.Count > 0)
             {
@@ -43,7 +43,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal void RequestCancelProcess(Process process)
+        internal override void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)
@@ -52,7 +52,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal void RequestCancelAllProcesses()
+        internal override void RequestCancelAllProcesses()
         {
             if (_processQueue.Count == 0)
             {

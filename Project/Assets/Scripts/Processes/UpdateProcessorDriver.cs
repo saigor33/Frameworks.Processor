@@ -2,19 +2,19 @@
 
 namespace Frameworks.Processor
 {
-    public class UpdateParallelProcessorDriver
+    public class UpdateProcessorDriver<TProcessor> where TProcessor : BaseProcessor
     {
-        readonly LinkedList<ParallelProcessorWrapper> _processors = new();
+        readonly LinkedList<BaseProcessorWrapper<TProcessor>> _processors = new();
 
         public void Update()
         {
-            LinkedListNode<ParallelProcessorWrapper> currentProcessorNode = _processors.First;
+            LinkedListNode<BaseProcessorWrapper<TProcessor>> currentProcessorNode = _processors.First;
 
             while (currentProcessorNode != null)
             {
-                LinkedListNode<ParallelProcessorWrapper> nextProcessorNode = currentProcessorNode.Next;
+                LinkedListNode<BaseProcessorWrapper<TProcessor>> nextProcessorNode = currentProcessorNode.Next;
 
-                ParallelProcessorWrapper processor = currentProcessorNode.Value;
+                BaseProcessorWrapper<TProcessor> processor = currentProcessorNode.Value;
 
                 if (processor.isDeinitialized)
                 {
@@ -29,7 +29,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal void Register(ParallelProcessorWrapper processor)
+        internal void Register(BaseProcessorWrapper<TProcessor> processor)
         {
             _processors.AddLast(processor);
         }

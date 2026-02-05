@@ -16,8 +16,8 @@ namespace Frameworks.Processor
             // var serialProcessor = new SerialProcessor(processFactory);
             // var serialProcessorWrapper = new SerialProcessorWrapper(serialProcessor);
 
-            var updateSerialProcessorDriver = new UpdateSerialProcessorDriver();
-            var updateParallelProcessorDriver = new UpdateParallelProcessorDriver();
+            var updateSerialProcessorDriver = new UpdateProcessorDriver<SerialProcessor>();
+            var updateParallelProcessorDriver = new UpdateProcessorDriver<ParallelProcessor>();
             var processorsFactory = new ProcessorsFactory(
                 processFactory,
                 updateSerialProcessorDriver,

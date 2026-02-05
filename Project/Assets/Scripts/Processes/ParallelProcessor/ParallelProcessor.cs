@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Frameworks.Processor
 {
-    public class ParallelProcessor
+    public class ParallelProcessor : BaseProcessor
     {
         readonly LinkedList<Process> _processQueue = new();
         readonly ProcessFactory _processFactory;
@@ -14,7 +14,7 @@ namespace Frameworks.Processor
             _processFactory = processFactory;
         }
 
-        public Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        public override Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
         {
             Process process = _processFactory.CreateProcess(enumeratorFunc);
             process.Move();
@@ -27,7 +27,7 @@ namespace Frameworks.Processor
             return process;
         }
 
-        public void Update()
+        public override void Update()
         {
             if (_processQueue.Count == 0)
             {
@@ -59,7 +59,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal void RequestCancelProcess(Process process)
+        internal override void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)
@@ -68,7 +68,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal void RequestCancelAllProcesses()
+        internal override void RequestCancelAllProcesses()
         {
             LinkedListNode<Process> currentProcessNode = _processQueue.First;
             while (currentProcessNode != null)

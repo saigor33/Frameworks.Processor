@@ -3,12 +3,12 @@
     public class ProcessorsFactory
     {
         readonly ProcessFactory _processFactory;
-        readonly UpdateSerialProcessorDriver _updateSerialProcessorDriver;
-        readonly UpdateParallelProcessorDriver _updateParallelProcessorDriver;
+        readonly UpdateProcessorDriver<SerialProcessor> _updateSerialProcessorDriver;
+        readonly UpdateProcessorDriver<ParallelProcessor> _updateParallelProcessorDriver;
 
         public ProcessorsFactory(ProcessFactory processFactory,
-            UpdateSerialProcessorDriver updateSerialProcessorDriver,
-            UpdateParallelProcessorDriver updateParallelProcessorDriver)
+            UpdateProcessorDriver<SerialProcessor> updateSerialProcessorDriver,
+            UpdateProcessorDriver<ParallelProcessor> updateParallelProcessorDriver)
         {
             _processFactory = processFactory;
             _updateSerialProcessorDriver = updateSerialProcessorDriver;
