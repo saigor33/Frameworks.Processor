@@ -12,7 +12,8 @@ namespace Frameworks.Processor
         void ExecuteTest()
         {
             var processFactory = new ProcessFactory(new DefaultExceptionLogger());
-            var serialProcessor = new SerialProcessor(processFactory);
+            var processorsFactory = new ProcessorsFactory(processFactory);
+            ISerialProcessor serialProcessor = processorsFactory.CreateSerialProcessor();
 
             // ExceptionProcessTest2222(ExceptionProcessTest());
 
