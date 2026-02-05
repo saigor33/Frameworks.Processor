@@ -12,7 +12,18 @@ namespace Frameworks.Processor
         void ExecuteTest()
         {
             var processFactory = new ProcessFactory(new DefaultExceptionLogger());
-            var processorsFactory = new ProcessorsFactory(processFactory);
+
+            // var serialProcessor = new SerialProcessor(processFactory);
+            // var serialProcessorWrapper = new SerialProcessorWrapper(serialProcessor);
+
+            var updateSerialProcessorDriver = new UpdateSerialProcessorDriver();
+            var updateParallelProcessorDriver = new UpdateParallelProcessorDriver();
+            var processorsFactory = new ProcessorsFactory(
+                processFactory,
+                updateSerialProcessorDriver,
+                updateParallelProcessorDriver
+            );
+
             ISerialProcessor serialProcessor = processorsFactory.CreateSerialProcessor();
 
             // ExceptionProcessTest2222(ExceptionProcessTest());
@@ -22,15 +33,10 @@ namespace Frameworks.Processor
             serialProcessor.StartProcess(ExceptionProcessTest2);
             serialProcessor.StartProcess(ExceptionProcessTest3);
 
-            while (!serialProcessor.isQueueEmpty)
+            for (int i = 0; i < 10; i++)
             {
-                // if (_process2WrapperCancelReached)
-                // {
-                //     processHandler1.RequestCancel();
-                //     _process2WrapperCancelReached = false;
-                // }
-
-                serialProcessor.Update();
+                updateSerialProcessorDriver.Update();
+                updateParallelProcessorDriver.Update();
             }
 
             Debug.Log($"#{Time.frameCount}: Done");

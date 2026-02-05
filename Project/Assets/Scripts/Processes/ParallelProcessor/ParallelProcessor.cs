@@ -67,5 +67,16 @@ namespace Frameworks.Processor
                 _processQueue.Remove(process);
             }
         }
+
+        internal void RequestCancelAllProcesses()
+        {
+            LinkedListNode<Process> currentProcessNode = _processQueue.First;
+            while (currentProcessNode != null)
+            {
+                currentProcessNode.Value.RequestCancel();
+                LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
+                currentProcessNode = nextProcessNode;
+            }
+        }
     }
 }

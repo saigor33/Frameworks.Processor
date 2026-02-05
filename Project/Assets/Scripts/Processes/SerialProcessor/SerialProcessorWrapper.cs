@@ -6,17 +6,13 @@ namespace Frameworks.Processor
     public class SerialProcessorWrapper
         : ISerialProcessor
     {
+        public bool isDeinitialized { get; private set; }
+
         readonly SerialProcessor _serialProcessor;
 
         public SerialProcessorWrapper(SerialProcessor serialProcessor)
         {
             _serialProcessor = serialProcessor;
-        }
-
-        public IProcessHandler StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
-        {
-            Process process = _serialProcessor.StartProcess(enumeratorFunc);
-            return new SerialProcessorProcessHandler(_serialProcessor, process);
         }
 
         public IProcessHandler StartProcess(Func<IEnumerator> enumeratorFunc)
@@ -32,6 +28,38 @@ namespace Frameworks.Processor
         public IProcessHandler StartProcess(Func<ICancellationToken, IEnumerator> enumeratorFunc)
         {
             return StartProcess((_, cancellationToken) => Execute(() => enumeratorFunc(cancellationToken)));
+        }
+
+        public IProcessHandler StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        {
+            ValidateDeinitialize();
+
+            Process process = _serialProcessor.StartProcess(enumeratorFunc);
+            return new SerialProcessorProcessHandler(_serialProcessor, process);
+        }
+
+        internal void Update()
+        {
+            ValidateDeinitialize();
+
+            _serialProcessor.Update();
+        }
+
+        public void Deinitialize()
+        {
+            ValidateDeinitialize();
+
+            _serialProcessor.RequestCancelAllProcesses();
+
+            isDeinitialized = true;
+        }
+
+        void ValidateDeinitialize()
+        {
+            if (isDeinitialized)
+            {
+                throw new Exception("Frameworks.Processor: SerialProcessorWrapper already deinitialized");
+            }
         }
 
         static IEnumerator Execute(Func<IEnumerator> enumeratorFunc)

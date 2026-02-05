@@ -52,6 +52,38 @@ namespace Frameworks.Processor
             }
         }
 
+        internal void RequestCancelAllProcesses()
+        {
+            if (_processQueue.Count == 0)
+            {
+                return;
+            }
+
+            LinkedListNode<Process> firstProcessNode = _processQueue.First;
+            ProcessState firstProcessState = firstProcessNode.Value.RequestCancel();
+            if (firstProcessState == ProcessState.Finished)
+            {
+                _processQueue.Remove(firstProcessNode);
+            }
+
+            LinkedListNode<Process> currentProcessNode = firstProcessNode.Next;
+
+            while (currentProcessNode != null)
+            {
+                ProcessState processState = currentProcessNode.Value.RequestCancel();
+                if (processState != ProcessState.Finished)
+                {
+                    throw new Exception(
+                        "Frameworks.Processor: Cancel all processes is failed. Process in queue is not stop synchronous"
+                    );
+                }
+
+                LinkedListNode<Process> nextLinkedNode = currentProcessNode.Next;
+                _processQueue.Remove(currentProcessNode);
+                currentProcessNode = nextLinkedNode;
+            }
+        }
+
         ProcessState UpdateCurrentProcess()
         {
             Process currentProcess = _processQueue.First.Value;
