@@ -39,11 +39,7 @@ namespace Frameworks.Processor
             while (true)
             {
                 Process currentProcess = currentProcessNode.Value;
-
-                if (currentProcess.state != ProcessState.Finished)
-                {
-                    currentProcess.Move();
-                }
+                currentProcess.Move();
 
                 LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
 
@@ -63,7 +59,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal override void RequestCancelProcess(Process process)
+        public override void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)
@@ -77,8 +73,14 @@ namespace Frameworks.Processor
             LinkedListNode<Process> currentProcessNode = _processQueue.First;
             while (currentProcessNode != null)
             {
-                currentProcessNode.Value.RequestCancel();
                 LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
+                ProcessState processState = currentProcessNode.Value.RequestCancel();
+
+                if (processState == ProcessState.Finished)
+                {
+                    _processQueue.Remove(currentProcessNode);
+                }
+
                 currentProcessNode = nextProcessNode;
             }
         }

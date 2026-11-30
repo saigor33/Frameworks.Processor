@@ -93,11 +93,10 @@ namespace Frameworks.Processor.Tests
             Process first = _parallelProcessor.StartProcess((_, _) => StepsProcess("A", 3));
             Process second = _parallelProcessor.StartProcess((_, _) => StepsProcess("B", 3));
 
-            ProcessState state = first.RequestCancel();
+            _parallelProcessor.RequestCancelProcess(first);
             _parallelProcessor.Update();
             _parallelProcessor.Update();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
             Assert.That(first.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(
                 _trace,

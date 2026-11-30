@@ -43,7 +43,7 @@ namespace Frameworks.Processor
             }
         }
 
-        internal override void RequestCancelProcess(Process process)
+        public override void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)
@@ -59,26 +59,28 @@ namespace Frameworks.Processor
                 return;
             }
 
-            LinkedListNode<Process> currentProcessNode = _processQueue.First;
-            bool isFirstProcess = true;
+            LinkedListNode<Process> firstProcessNode = _processQueue.First;
+            LinkedListNode<Process> currentProcessNode = firstProcessNode.Next;
+
+            ProcessState firstProcessState = firstProcessNode.Value.RequestCancel();
+            if (firstProcessState == ProcessState.Finished)
+            {
+                _processQueue.Remove(firstProcessNode);
+            }
 
             while (currentProcessNode != null)
             {
                 LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
                 ProcessState processState = currentProcessNode.Value.RequestCancel();
 
-                if (processState == ProcessState.Finished)
-                {
-                    _processQueue.Remove(currentProcessNode);
-                }
-                else if (!isFirstProcess)
+                if (processState != ProcessState.Finished)
                 {
                     throw new Exception(
                         "Frameworks.Processor: Cancel all processes is failed. Process in queue is not stop synchronous"
                     );
                 }
 
-                isFirstProcess = false;
+                _processQueue.Remove(currentProcessNode);
                 currentProcessNode = nextProcessNode;
             }
         }
@@ -86,13 +88,6 @@ namespace Frameworks.Processor
         ProcessState UpdateCurrentProcess()
         {
             Process currentProcess = _processQueue.First.Value;
-
-            if (currentProcess.state == ProcessState.Finished)
-            {
-                _processQueue.RemoveFirst();
-                return ProcessState.Finished;
-            }
-
             currentProcess.Move();
 
             if (currentProcess.state == ProcessState.Finished)

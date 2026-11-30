@@ -32,13 +32,13 @@ namespace Frameworks.Processor.Tests
                 (_, _) => SecondProcess(() => secondBodyCalled = true)
             );
 
-            ProcessState state = second.RequestCancel();
+            _serialProcessor.RequestCancelProcess(second);
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(second.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(secondBodyCalled, Is.False);
             Assert.That(blocker.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            blocker.RequestCancel();
+            _serialProcessor.RequestCancelProcess(blocker);
             _serialProcessor.Update();
 
             Assert.That(blockerFinallyCalled, Is.True);
@@ -53,7 +53,7 @@ namespace Frameworks.Processor.Tests
             bool finallyCalled = false;
 
             process = _serialProcessor.StartProcess((_, _) =>
-                SelfCancelProcess(() => process, () => finallyCalled = true)
+                SelfCancelProcess(_serialProcessor, () => process, () => finallyCalled = true)
             );
 
             _serialProcessor.Update();
@@ -85,7 +85,7 @@ namespace Frameworks.Processor.Tests
             Assert.That(second.state, Is.EqualTo(ProcessState.WaitNextMove));
             Assert.That(secondStarted, Is.False);
 
-            first.RequestCancel();
+            _serialProcessor.RequestCancelProcess(first);
             _serialProcessor.Update();
 
             Assert.That(firstFinallyCalled, Is.True);
@@ -113,11 +113,13 @@ namespace Frameworks.Processor.Tests
             yield return null;
         }
 
-        IEnumerator SelfCancelProcess(Func<Process> getProcess, Action onFinally)
+        IEnumerator SelfCancelProcess(SerialProcessor processor,
+            Func<Process> getProcess,
+            Action onFinally)
         {
             yield return null;
 
-            getProcess().RequestCancel();
+            processor.RequestCancelProcess(getProcess());
 
             try
             {
