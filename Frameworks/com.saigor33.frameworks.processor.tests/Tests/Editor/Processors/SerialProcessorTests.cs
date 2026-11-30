@@ -22,7 +22,7 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void StartProcessExecutesFirstStepImmediately()
         {
-            Process process = _serialProcessor.StartProcess(() => StepsProcess("A", 2));
+            Process process = _serialProcessor.StartProcess((_, _) => StepsProcess("A", 2));
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1" }));
             Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
@@ -33,8 +33,8 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void SecondProcessWaitsForFirst()
         {
-            Process first = _serialProcessor.StartProcess(() => StepsProcess("A", 3));
-            Process second = _serialProcessor.StartProcess(() => StepsProcess("B", 2));
+            Process first = _serialProcessor.StartProcess((_, _) => StepsProcess("A", 3));
+            Process second = _serialProcessor.StartProcess((_, _) => StepsProcess("B", 2));
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1" }));
             Assert.That(second.state, Is.EqualTo(ProcessState.WaitNextMove));
@@ -69,7 +69,7 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ProcessFinishedInFirstMoveIsNotQueued()
         {
-            Process process = _serialProcessor.StartProcess(OnlyBreakProcess);
+            Process process = _serialProcessor.StartProcess((_, _) => OnlyBreakProcess());
 
             Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(_serialProcessor.isQueueEmpty, Is.True);

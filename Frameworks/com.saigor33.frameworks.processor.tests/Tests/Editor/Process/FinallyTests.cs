@@ -291,6 +291,8 @@ namespace Frameworks.Processor.Tests
 
         IEnumerator ProcessWithCatch(Action onCatch)
         {
+            bool caught = false;
+
             try
             {
                 throw new InvalidOperationException("caught");
@@ -298,6 +300,11 @@ namespace Frameworks.Processor.Tests
             catch (InvalidOperationException)
             {
                 onCatch();
+                caught = true;
+            }
+
+            if (caught)
+            {
                 yield return null;
             }
         }
