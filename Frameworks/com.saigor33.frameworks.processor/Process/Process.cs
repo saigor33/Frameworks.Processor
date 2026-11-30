@@ -18,7 +18,7 @@ namespace Frameworks.Processor
         public Exception exception =>
             !isFailed
                 ? throw new Exception(message: "Frameworks.Processor: Process is not failed")
-                : exception;
+                : _exception;
 
         readonly IDefaultExceptionLogger _defaultExceptionLogger;
         readonly ProcessAborter _processAborter;
