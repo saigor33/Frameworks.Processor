@@ -15,7 +15,7 @@
             _updateParallelProcessorDriver = updateParallelProcessorDriver;
         }
 
-        public IParallelProcessor CreateParallelProcessor()
+        public ParallelProcessorWrapper CreateParallelProcessor()
         {
             var parallelProcessor = new ParallelProcessor(_processFactory);
             var parallelProcessorWrapper = new ParallelProcessorWrapper(parallelProcessor);
@@ -24,7 +24,7 @@
             return parallelProcessorWrapper;
         }
 
-        public ISerialProcessor CreateSerialProcessor()
+        public SerialProcessorWrapper CreateSerialProcessor()
         {
             var serialProcessor = new SerialProcessor(_processFactory);
             var serialProcessorWrapper = new SerialProcessorWrapper(serialProcessor);

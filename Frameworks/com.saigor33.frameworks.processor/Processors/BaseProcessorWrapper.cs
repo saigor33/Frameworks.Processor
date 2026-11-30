@@ -3,7 +3,7 @@ using System.Collections;
 
 namespace Frameworks.Processor
 {
-    abstract class BaseProcessorWrapper<TProcessor> where TProcessor : BaseProcessor
+    public abstract class BaseProcessorWrapper<TProcessor> where TProcessor : BaseProcessor
     {
         public bool isDeinitialized { get; private set; }
 
