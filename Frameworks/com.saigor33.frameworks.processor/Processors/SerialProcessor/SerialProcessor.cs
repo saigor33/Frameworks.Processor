@@ -86,6 +86,13 @@ namespace Frameworks.Processor
         ProcessState UpdateCurrentProcess()
         {
             Process currentProcess = _processQueue.First.Value;
+
+            if (currentProcess.state == ProcessState.Finished)
+            {
+                _processQueue.RemoveFirst();
+                return ProcessState.Finished;
+            }
+
             currentProcess.Move();
 
             if (currentProcess.state == ProcessState.Finished)

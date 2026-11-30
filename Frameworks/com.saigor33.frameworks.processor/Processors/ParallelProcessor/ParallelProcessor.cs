@@ -39,7 +39,11 @@ namespace Frameworks.Processor
             while (true)
             {
                 Process currentProcess = currentProcessNode.Value;
-                currentProcess.Move();
+
+                if (currentProcess.state != ProcessState.Finished)
+                {
+                    currentProcess.Move();
+                }
 
                 LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
 
