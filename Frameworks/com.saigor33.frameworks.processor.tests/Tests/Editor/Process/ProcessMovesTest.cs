@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace Frameworks.Processor.Tests
@@ -7,6 +8,16 @@ namespace Frameworks.Processor.Tests
     public class ProcessMovesTest
     {
         int _testValue;
+        List<string> _trace;
+        RecordingExceptionLogger _logger;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _testValue = 0;
+            _trace = new List<string>();
+            _logger = new RecordingExceptionLogger();
+        }
 
         [Test]
         [TestCase(arg1: 0, arg2: 0, ProcessState.WaitNextMove)]
@@ -44,25 +55,63 @@ namespace Frameworks.Processor.Tests
             Execute(NestedIncYieldIncTwiceProcess(), movesCount, targetValue, processState);
         }
 
+        [Test]
+        public void NestedEnumeratorStartsInSameMove()
+        {
+            Process process = ProcessTestFactory.CreateProcess(NestedTraceProcess(), _logger);
+
+            process.Move();
+
+            Assert.That(_trace, Is.EqualTo(new[] { "root:start", "inner:start" }));
+            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+
+            process.Move();
+
+            Assert.That(
+                _trace,
+                Is.EqualTo(new[] { "root:start", "inner:start", "inner:end", "root:end" })
+            );
+            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
+        }
+
+        [Test]
+        public void DeepNestedEnumeratorFinishesInOrder()
+        {
+            Process process = ProcessTestFactory.CreateProcess(Level1Process(), _logger);
+
+            process.Move();
+            Assert.That(_trace, Is.EqualTo(new[] { "1:start", "2:start", "3:start" }));
+
+            process.Move();
+            Assert.That(
+                _trace,
+                Is.EqualTo(new[] { "1:start", "2:start", "3:start", "3:end", "2:end", "1:end" })
+            );
+            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+        }
+
+        [Test]
+        public void MoveAfterFinishThrows()
+        {
+            Process process = ProcessTestFactory.CreateProcess(OnlyBreakProcess(), _logger);
+            process.Move();
+
+            Assert.Throws<System.Exception>(() => process.Move());
+        }
+
         void Execute(IEnumerator enumerator, int movesCount, int targetValue, ProcessState processState)
         {
-            _testValue = 0;
+            Process process = ProcessTestFactory.CreateProcess(enumerator, _logger);
 
-            var processAborter = new ProcessAborter();
-            var cancellationToken = new CancellationToken();
-            var process = new Process(
-                defaultExceptionLogger: null,
-                processAborter,
-                cancellationToken,
-                enumerator
-            ); // todo: need add logger hook
             for (int i = 0; i < movesCount; i++)
             {
                 process.Move();
             }
 
-            Assert.AreEqual(_testValue, targetValue);
-            Assert.AreEqual(process.state, processState);
+            Assert.That(_testValue, Is.EqualTo(targetValue));
+            Assert.That(process.state, Is.EqualTo(processState));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         IEnumerator OnlyBreakProcess()
@@ -87,6 +136,41 @@ namespace Frameworks.Processor.Tests
         {
             yield return IncYieldIncProcess();
             yield return IncYieldIncProcess();
+        }
+
+        IEnumerator NestedTraceProcess()
+        {
+            _trace.Add("root:start");
+            yield return InnerTraceProcess();
+            _trace.Add("root:end");
+        }
+
+        IEnumerator InnerTraceProcess()
+        {
+            _trace.Add("inner:start");
+            yield return null;
+            _trace.Add("inner:end");
+        }
+
+        IEnumerator Level1Process()
+        {
+            _trace.Add("1:start");
+            yield return Level2Process();
+            _trace.Add("1:end");
+        }
+
+        IEnumerator Level2Process()
+        {
+            _trace.Add("2:start");
+            yield return Level3Process();
+            _trace.Add("2:end");
+        }
+
+        IEnumerator Level3Process()
+        {
+            _trace.Add("3:start");
+            yield return null;
+            _trace.Add("3:end");
         }
     }
 }
