@@ -59,7 +59,11 @@ namespace Frameworks.Processor
                 Exception resultException = HandleInterruption(exception);
                 _exception = resultException;
                 state = ProcessState.Finished;
-                ReportException(resultException);
+
+                if (resultException != null)
+                {
+                    ReportException(resultException);
+                }
 
                 return;
             }
