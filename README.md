@@ -1,0 +1,379 @@
+# Frameworks.Processor
+
+Детерминированный планировщик корутин на `IEnumerator` для Unity. Одна корутина называется **process**. Процессы запускаются на `SerialProcessor` или `ParallelProcessor`, а продвижением занимается `UpdateProcessorDriver`.
+
+## Возможности
+
+- Вложенные `IEnumerator` без ограничения глубины.
+- Два режима выполнения:
+  - `SerialProcessor` — строгая очередь, следующий процесс стартует только после завершения предыдущего;
+  - `ParallelProcessor` — каждый активный процесс делает по одному шагу за `Update`.
+- Явное состояние процесса: `WaitNextMove`, `Moving`, `Finished`.
+- Проверка результата: `isFailed`, `exception`.
+- Отмена через `IProcessHandler.RequestCancel()` и `ICancellationToken`.
+- Кооперативный abort через `IProcessAborter.ThrowAbortException()`.
+- Гарантированное выполнение `finally`/`using` при отмене, abort и ошибке.
+- Агрегация исключений, выброшенных из `finally`.
+- Полный стек активных энумераторов в `exception.Data["FullProcessStackTrace"]`.
+- Детерминированные EditMode-тесты без сцен и ожидания кадров.
+
+## Структура репозитория
+
+```
+Frameworks.Processor/
+├── Frameworks/
+│   ├── com.saigor33.frameworks.processor/
+│   │   ├── package.json
+│   │   ├── Agents.md
+│   │   ├── saigor33.Frameworks.Processor.asmdef
+│   │   ├── ProcessHandler/
+│   │   ├── Process/
+│   │   └── Processors/
+│   └── com.saigor33.frameworks.processor.tests/
+│       ├── package.json
+│       └── Tests/Editor/
+├── Demo/
+│   ├── Assets/
+│   ├── Packages/
+│   └── ProjectSettings/
+├── README.md
+└── .gitignore
+```
+
+- `Frameworks/com.saigor33.frameworks.processor` — runtime-пакет, единственный источник кода процессов.
+- `Frameworks/com.saigor33.frameworks.processor.tests` — отдельный UPM-пакет с EditMode-тестами.
+- `Demo` — Unity-проект с примерами.
+- Подробности внутреннего устройства и отличий от Unity coroutine — в [`Agents.md`](Frameworks/com.saigor33.frameworks.processor/Agents.md).
+
+## Требования
+
+- Unity 6000.3 или новее.
+- Unity Test Framework для запуска тестов.
+- Runtime-пакет использует `UnityEngine` для логирования abort и `Time.frameCount`.
+
+## Установка
+
+### Через Git URL
+
+Добавьте в `Packages/manifest.json` проекта-потребителя:
+
+```json
+{
+  "dependencies": {
+    "com.saigor33.frameworks.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor"
+  }
+}
+```
+
+Тестовый пакет нужен только при разработке:
+
+```json
+{
+  "dependencies": {
+    "com.saigor33.frameworks.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor",
+    "com.saigor33.frameworks.processor.tests": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor.tests"
+  },
+  "testables": [
+    "com.saigor33.frameworks.processor.tests"
+  ]
+}
+```
+
+### Локально
+
+В `Demo/Packages/manifest.json` пакеты подключены относительными путями:
+
+```json
+"com.saigor33.frameworks.processor": "file:../../Frameworks/com.saigor33.frameworks.processor",
+"com.saigor33.frameworks.processor.tests": "file:../../Frameworks/com.saigor33.frameworks.processor.tests"
+```
+
+Пути `file:` в Unity считаются от папки `Packages` проекта.
+
+## Быстрый старт
+
+```csharp
+using System;
+using System.Collections;
+using Frameworks.Processor;
+using UnityEngine;
+
+public sealed class GameLoop : MonoBehaviour
+{
+    UpdateProcessorDriver<SerialProcessor> _serialDriver;
+    UpdateProcessorDriver<ParallelProcessor> _parallelDriver;
+    SerialProcessorWrapper _serial;
+    ParallelProcessorWrapper _parallel;
+
+    void Awake()
+    {
+        var logger = new UnityExceptionLogger();
+        var processFactory = new ProcessFactory(logger);
+
+        _serialDriver = new UpdateProcessorDriver<SerialProcessor>();
+        _parallelDriver = new UpdateProcessorDriver<ParallelProcessor>();
+
+        var factory = new ProcessorsFactory(
+            processFactory,
+            _serialDriver,
+            _parallelDriver
+        );
+
+        _serial = factory.CreateSerialProcessor();
+        _parallel = factory.CreateParallelProcessor();
+    }
+
+    void Update()
+    {
+        _serialDriver.Update();
+        _parallelDriver.Update();
+    }
+
+    void OnDestroy()
+    {
+        _serial.Deinitialize();
+        _parallel.Deinitialize();
+    }
+
+    void Run()
+    {
+        _serial.StartProcess(() => SerialProcess());
+        _parallel.StartProcess((aborter, token) => ParallelProcess(aborter, token));
+    }
+
+    IEnumerator SerialProcess()
+    {
+        for (int step = 1; step <= 3; step++)
+        {
+            Debug.Log($"serial step {step}");
+            yield return null;
+        }
+    }
+
+    IEnumerator ParallelProcess(IProcessAborter aborter, ICancellationToken token)
+    {
+        try
+        {
+            while (!token.isCancelRequested)
+            {
+                yield return null;
+            }
+        }
+        finally
+        {
+            Debug.Log("parallel process finished or canceled");
+        }
+    }
+}
+
+public sealed class UnityExceptionLogger : IDefaultExceptionLogger
+{
+    public void Log(Exception exception)
+    {
+        Debug.LogException(exception);
+    }
+}
+```
+
+`StartProcess` сразу выполняет первый шаг процесса. Дальше процесс продвигается только вызовами `Update()` у соответствующего драйвера.
+
+## Основные типы
+
+| Тип | Назначение |
+|---|---|
+| `Process` | Один процесс: стек `IEnumerator`, `Move()`, `state`, `isFailed`, `exception`, `RequestCancel()`. |
+| `ProcessState` | `WaitNextMove`, `Moving`, `Finished`. |
+| `IProcessHandler` | Публичный handle: состояние, ошибка, `RequestCancel()`. |
+| `IProcessAborter` | `ThrowAbortException()` — кооперативная остановка без статуса ошибки. |
+| `ICancellationToken` | Флаг `isCancelRequested` для проверок внутри процесса. |
+| `SerialProcessor` | Очередь процессов, строгий порядок. |
+| `ParallelProcessor` | Список активных процессов, по одному шагу на `Update`. |
+| `SerialProcessorWrapper` / `ParallelProcessorWrapper` | Публичная обёртка процессора: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
+| `UpdateProcessorDriver<TProcessor>` | Вызывает `Update()` у зарегистрированных процессоров. |
+| `ProcessFactory` | Создаёт `Process` с aborter и cancellation token. |
+| `ProcessorsFactory` | Создаёт и регистрирует serial/parallel процессоры. |
+| `IDefaultExceptionLogger` | Логгер ошибок процесса по умолчанию. |
+
+## Serial и Parallel
+
+| | `SerialProcessor` | `ParallelProcessor` |
+|---|---|---|
+| Порядок | строго по очереди | все активные процессы одновременно |
+| Шаг за `Update` | только первый процесс | по одному `Move()` каждому процессу |
+| Старт следующего | в том же `Update`, где завершился предыдущий | не зависит от других |
+| `StartProcess` | сразу делает первый шаг | сразу делает первый шаг |
+| Типичное применение | последовательности, диалоги, загрузка | фоновые анимации, AI, таймеры |
+
+Оба процессора работают в главном потоке. `ParallelProcessor` — это кооперативное чередование, а не многопоточность: если один шаг процесса долгий, остальные ждут.
+
+## try/catch/finally
+
+`Process.Move()` является границей обработки исключений:
+
+1. Исключение из любого вложенного энумератора ловится в `Move()`, а не уходит в `Update` Unity.
+2. Перед отчётом об ошибке все активные энумераторы диспозятся от внутреннего к внешнему. Это выполняет `finally` и `using`.
+3. Если `finally` тоже бросает исключение, исходная ошибка и `DisposeEnumeratorsException` объединяются в `AggregateException`.
+4. Если несколько `finally` бросают исключения, они агрегируются внутри `DisposeEnumeratorsException`.
+5. Нормальное завершение итератора также выполняет его `finally` — это делает сгенерированный компилятором state machine.
+6. Исключение из `onException`-обработчика не теряется: оно оборачивается в `ExternalErrorHandlingException` и передаётся логгеру.
+
+```csharp
+IEnumerator Root()
+{
+    try
+    {
+        yield return Inner();
+    }
+    finally
+    {
+        // Выполнится при нормальном завершении,
+        // при ошибке Inner и при отмене процесса.
+        Debug.Log("cleanup");
+    }
+}
+
+IEnumerator Inner()
+{
+    yield return null;
+    throw new InvalidOperationException("boom");
+}
+```
+
+После завершения процесса:
+
+```csharp
+if (process.state == ProcessState.Finished && process.isFailed)
+{
+    Debug.LogException(process.exception);
+}
+```
+
+`yield return` внутри `catch` запрещён самим C#. Если нужно продолжить процесс после перехвата, выполните `yield return` после блока `try/catch`.
+
+## Отмена и abort
+
+### Отмена
+
+```csharp
+IProcessHandler handler = serial.StartProcess(() => LongProcess());
+handler.RequestCancel();
+```
+
+- Если процесс ждёт следующего шага, отмена выполняется сразу.
+- Если процесс сейчас внутри `Move`, выставляется `ICancellationToken.isCancelRequested`, а отмена применяется в конце текущего `Move`.
+- Отмена диспозит энумераторы, поэтому `finally` выполняется.
+- Отменённый процесс не считается упавшим, если `finally` не бросил исключение.
+
+### Abort
+
+```csharp
+IEnumerator Process(IProcessAborter aborter)
+{
+    try
+    {
+        yield return null;
+        aborter.ThrowAbortException();
+    }
+    finally
+    {
+        // Выполнится.
+    }
+}
+```
+
+`ProcessAbortException` — внутренний сигнал: он не попадает в логгер как ошибка. Если `finally` при abort бросит исключение, процесс станет failed.
+
+### Отмена всех процессов
+
+```csharp
+serial.Deinitialize();
+parallel.Deinitialize();
+```
+
+`Deinitialize()` отменяет активные и ожидающие процессы и запрещает новые `StartProcess`. Драйвер убирает деинициализированный процессор при следующем `Update()`.
+
+## Отличия от Unity coroutine
+
+| | Unity coroutine | Frameworks.Processor |
+|---|---|---|
+| Драйвер | планировщик Unity | `UpdateProcessorDriver.Update()` вручную |
+| Единица выполнения | корутина `MonoBehaviour` | `Process` на `SerialProcessor`/`ParallelProcessor` |
+| Старт | `StartCoroutine` | `processor.StartProcess()`; первый шаг сразу |
+| Ожидание | `null`, `WaitForSeconds`, `WaitForFixedUpdate`, `AsyncOperation`, `CustomYieldInstruction` | только `null` (следующий `Move`) и вложенный `IEnumerator` |
+| `IEnumerable` | не используется | запрещён с `UnsupportedIEnumerableYieldReturnTypeException` |
+| Планирование | кадры, время, `Time.timeScale` | один `Move` за `Update`; serial — очередь, parallel — чередование |
+| Исключения | Unity логирует и останавливает корутину; снаружи не поймать | ловятся на границе `Process`, сохраняются в `exception`, логируются или передаются в `onException` |
+| Стек ошибки | только stack trace исключения | плюс стек активных энумераторов |
+| `finally` при остановке | не гарантируется (`StopCoroutine` может не диспозить итератор) | гарантируется через `Dispose` |
+| Ошибки в `finally` | обычно теряются в логе Unity | агрегируются с исходной ошибкой |
+| Отмена | `StopCoroutine`/`StopAllCoroutines` | `RequestCancel`, `ICancellationToken`, abort |
+| Состояние | только handle `Coroutine` | `state`, `isFailed`, `exception`, очередь |
+| Тесты | обычно PlayMode | детерминированные EditMode-тесты с ручным `Move()` |
+| Потоки | главный поток | главный поток, кооперативно |
+
+Главное практическое отличие: здесь вы сами управляете шагом выполнения и получаете явный результат процесса, поэтому поведение воспроизводимо в тестах и не зависит от внутреннего планировщика Unity.
+
+## Ограничения
+
+- Нет `WaitForSeconds`, `WaitUntil`, `WaitWhile`, `AsyncOperation` и `CustomYieldInstruction`. Время можно отсчитывать вручную по шагам процесса.
+- Нет многопоточности: всё выполняется в главном потоке.
+- Долгий шаг процесса блокирует остальные процессы и `Update`.
+- Нельзя использовать `yield return` внутри `catch`.
+- `yield return` объекта, реализующего `IEnumerable`, запрещён; вкладывайте только `IEnumerator`-методы.
+- `Process` не является `IDisposable`; жизненным циклом управляет процессор.
+- `Process.exception` доступен только после `Finished`; до этого свойства `isFailed` и `exception` бросают исключение.
+
+## Тесты
+
+Тесты находятся в отдельном пакете `com.saigor33.frameworks.processor.tests` и подключены в Demo через `testables`. Они EditMode и не требуют сцен.
+
+Запуск из Unity: `Window > General > Test Runner > EditMode > Run All`.
+
+Запуск из командной строки:
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.3.3f1\Editor\Unity.exe" `
+  -batchmode -nographics `
+  -projectPath "C:\MyFolder\Projects\Frameworks.Processor\Demo" `
+  -runTests -testPlatform EditMode `
+  -testResults "C:\MyFolder\Projects\Frameworks.Processor\TestResults\editmode.xml" `
+  -logFile "C:\MyFolder\Projects\Frameworks.Processor\TestResults\editmode.log"
+```
+
+Путь к Unity и версию при необходимости замените. Результаты пишутся в `TestResults/` (папка исключена из Git).
+
+Покрыто:
+
+- переходы состояний и вложенность энумераторов;
+- проверка типов `yield return`;
+- `try/catch/finally`, порядок dispose и агрегация ошибок;
+- отмена до старта, во время `Move` и после завершения;
+- abort с `finally` и без;
+- serial/parallel планирование и удаление завершённых процессов;
+- жизненный цикл wrapper, `Deinitialize`, драйверы;
+- логгер, `onException` и полный стек процесса.
+
+## Demo
+
+1. Откройте сцену `Demo/Assets/Scenes/Frameworks.Processor.unity`.
+2. Войдите в Play mode.
+3. Выберите объект `DemoRunner`.
+4. Запускайте сценарии через контекстное меню компонента:
+   - `Run Serial Scenario`;
+   - `Run Parallel Scenario`;
+   - `Run Exception Scenario`;
+   - `Run Abort Scenario`;
+   - `Run Cancel Scenario`;
+   - `Tick 1`, `Tick 20` для ручного шага.
+
+Вне Play mode сценарии запускаются и автоматически прокручивают 20 шагов, чтобы вывод был виден в Console.
+
+## Разработка
+
+- Runtime-код меняется только в `Frameworks/com.saigor33.frameworks.processor`.
+- Тесты — только в `Frameworks/com.saigor33.frameworks.processor.tests`.
+- Demo не содержит runtime-кода и не должен использоваться как источник пакета.
+- При переносе файлов сохраняйте `.meta` через `git mv`.
+- Новые asmdef-ссылки указывайте по имени сборки: `saigor33.Frameworks.Processor`.
+- Стиль сообщений коммитов: `Frameworks.Processor: <краткое описание>`.
+- Внутренние инварианты и правила для агентов описаны в [`Agents.md`](Frameworks/com.saigor33.frameworks.processor/Agents.md).
