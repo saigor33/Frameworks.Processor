@@ -1,0 +1,131 @@
+# Frameworks.Processor — package notes
+
+This document describes the runtime package internals and behavior. Repository layout, installation, tests and demo instructions are in the repository `README.md`.
+
+## What it is
+
+`Frameworks.Processor` is a deterministic coroutine scheduler for Unity built on `IEnumerator`. One coroutine is a `Process`. A process is advanced explicitly by `Move()` and can be executed by:
+
+- `SerialProcessor` — one process at a time, strict queue order;
+- `ParallelProcessor` — cooperative interleaving, one `Move()` per active process per update.
+
+The package does not use Unity coroutines, `Coroutine`, `YieldInstruction`, or `MonoBehaviour` internally. The only Unity dependencies are `Debug.LogWarning` and `Time.frameCount` for abort logging.
+
+## Core types
+
+| Type | Role |
+|---|---|
+| `Process` | Owns a stack of enumerators, catches errors, stores the result, exposes `state`, `isFailed`, `exception`, `Move()`, `RequestCancel()`. |
+| `ProcessState` | `WaitNextMove`, `Moving`, `Finished`. |
+| `ProcessFactory` | Creates a `Process` with a fresh `ProcessAborter` and `CancellationToken`. |
+| `BaseProcessor` | Internal processor contract: `StartProcess`, `Update`, cancel operations. |
+| `SerialProcessor` | FIFO queue; only the first process is moved. |
+| `ParallelProcessor` | Linked list of active processes; each is moved once per update. |
+| `BaseProcessorWrapper<T>` | Public lifecycle wrapper: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
+| `ProcessorsFactory` | Creates wrappers and registers them in update drivers. |
+| `UpdateProcessorDriver<T>` | Calls `Update()` on registered wrappers in registration order. |
+| `IProcessHandler` | Public handle returned by wrappers: state, failure info, `RequestCancel()`. |
+
+## Enumeration model
+
+`Process` keeps `Stack<IEnumerator>`. The root enumerator is pushed in the constructor.
+
+One `Move()` behaves as follows:
+
+1. `state` changes from `WaitNextMove` to `Moving`; moving a finished or already moving process throws.
+2. `MoveInternal()` takes the top enumerator and calls `MoveNext()`.
+3. If it returns `false`, the enumerator is popped. If the stack becomes empty, the process finishes.
+4. If it returns `true`, `Current` is inspected:
+   - `null` — the process stops for this `Move` and waits for the next one;
+   - `IEnumerator` — it is pushed and advanced **in the same `Move()`**;
+   - `IEnumerable` — rejected with `UnsupportedIEnumerableYieldReturnTypeException`; the check must come before `IEnumerator` because some collections implement both;
+   - anything else — `UnhandledYieldReturnTypeException`.
+5. After `MoveInternal()` returns, cancellation requested during the move is applied. If the stack is empty, the process finishes normally.
+
+`StartProcess` performs the first `Move()` immediately. It does not wait for the next update.
+
+`BaseProcessorWrapper` wraps the user enumerator factory in a small iterator:
+
+```csharp
+yield return enumeratorFunc();
+```
+
+This is deliberate. Invoking a non-iterator method that returns `IEnumerator` can execute code or throw before a `Process` exists. The wrapper defers that invocation until the first `Move()`, inside the process exception boundary. Without this wrapper, a user factory that throws immediately would bypass `Process` error handling.
+
+## Serial processor
+
+- `StartProcess` creates a process and appends it to the queue.
+- If the queue was empty, the first `Move()` runs immediately.
+- `Update()` advances only the head process.
+- When the head finishes, it is removed and the loop continues, so the next process can start in the same `Update()`.
+- A process that finishes in its first `Move()` is never queued.
+- Finished processes are removed without calling `Move()` again; this also makes direct `Process.RequestCancel()` safe.
+- `RequestCancelAllProcesses` captures the next linked-list node before removing the current one. Reading `Next` after removal is unsafe because `LinkedListNode` invalidates its links.
+
+## Parallel processor
+
+- `StartProcess` creates a process, performs the first `Move()`, and queues it only if it is not finished.
+- `Update()` visits every active process once, in insertion order.
+- Finished processes are removed during the same traversal.
+- A long or blocking step in one process delays the others; there is no time slicing inside a step.
+- Cancellation of one process does not affect the rest.
+
+## Exceptions and finally
+
+`Process.Move()` is the only exception boundary:
+
+1. Any exception from any nested enumerator is caught there.
+2. `HandleInterruption` calls `HandleDisposeEnumerators`.
+3. All enumerators currently on the stack are disposed from innermost to outermost. This runs `finally` and `using` blocks.
+4. `ProcessAborter.ProcessAbortException` is special: it is not reported as a failure. A warning is logged, and the process finishes. If disposing during abort throws, that dispose error becomes the process failure.
+5. For normal failures, the original exception gets `Data["FullProcessStackTrace"]`, which contains the exception stack trace plus the current enumerator stack.
+6. If disposal succeeds, the original exception is stored. If disposal fails, the result is `AggregateException(original, DisposeEnumeratorsException)`.
+7. `DisposeEnumeratorsException` aggregates one or more exceptions thrown by `finally`.
+8. The result is reported to `onException` if provided, otherwise to `IDefaultExceptionLogger`. If `onException` itself throws, `ExternalErrorHandlingException` is sent to the logger and the original process exception is preserved.
+
+Normal iterator completion runs `finally` in the generated state machine. Explicit disposal is required only when the process is interrupted before completion.
+
+`yield return` is illegal inside a C# `catch` block. Put the yield after the `try/catch`.
+
+## Cancellation
+
+`Process.RequestCancel()`:
+
+- `Finished` — no-op; the cached failure must not be erased;
+- `Moving` — sets `ICancellationToken.isCancelRequested`; cancellation is applied at the end of the current `Move()`;
+- `WaitNextMove` — disposes enumerators and finishes immediately.
+
+`IProcessHandler.RequestCancel()` routes through the owning processor, so the process is also removed from the queue. Calling `Process.RequestCancel()` directly is tested and supported because processors skip finished entries.
+
+`Deinitialize()` cancels all processes and prevents new starts. The update driver removes a deinitialized processor on its next `Update()`.
+
+## Difference from Unity coroutines
+
+| | Unity coroutine | Frameworks.Processor |
+|---|---|---|
+| Driver | Unity coroutine scheduler | explicit `UpdateProcessorDriver.Update()` |
+| Start | `StartCoroutine` | `StartProcess`; first step runs immediately |
+| Wait | `null`, `WaitForSeconds`, `WaitForFixedUpdate`, `AsyncOperation`, `CustomYieldInstruction` | `null` only (next `Move`) |
+| Nesting | Unity coroutine object or `IEnumerator` | any `IEnumerator`; pushed synchronously |
+| `IEnumerable` | not part of the model | explicitly rejected |
+| Scheduling | engine frames and time scale | deterministic `Move` count |
+| Exceptions | logged by Unity; coroutine stops; caller cannot catch | caught at process boundary, stored, reported, enumerator stack recorded |
+| `finally` on stop | not guaranteed | guaranteed through `Dispose` on cancel, abort and failure |
+| `finally` errors | normally only visible in console | aggregated with the original exception |
+| Cancellation | `StopCoroutine`, `StopAllCoroutines` | `RequestCancel`, token, abort |
+| Introspection | `Coroutine` handle | state, failure, exception, queue |
+| Threading | main thread | main thread, cooperative |
+| Tests | typically PlayMode | EditMode with manual `Move()` |
+
+The main difference is control: the package exposes each step and each result, so behavior is reproducible in unit tests and does not depend on Unity's internal coroutine scheduling.
+
+## Limitations
+
+- No time-based or engine-yield instructions; implement waits by yielding `null` and counting steps.
+- Main thread only; `ParallelProcessor` is cooperative, not multithreaded.
+- One process step cannot be preempted.
+- No `yield` in `catch`.
+- Only `null` and `IEnumerator` are accepted from `yield return`.
+- A process is not `IDisposable`; the owning processor controls its lifetime.
+- `isFailed` and `exception` throw until the process reaches `Finished`.
+- `Time.frameCount` is used only in the abort warning; remove it if the package is adapted outside Unity.
