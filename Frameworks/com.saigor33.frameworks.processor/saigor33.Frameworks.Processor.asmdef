@@ -1,6 +1,6 @@
 {
-    "name": "Frameworks.Processor",
-    "rootNamespace": "",
+    "name": "saigor33.Frameworks.Processor",
+    "rootNamespace": "Frameworks.Processor",
     "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
