@@ -8,7 +8,7 @@
 - Два режима выполнения:
   - `SerialProcessor` — строгая очередь, следующий процесс стартует только после завершения предыдущего;
   - `ParallelProcessor` — каждый активный процесс делает по одному шагу за `Update`.
-- Явное состояние процесса: `WaitNextMove`, `Moving`, `Finished`.
+- Явное состояние процесса: `WaitNextMove`, `Moving`, `Finishing`, `Finished`.
 - Проверка результата: `isFailed`, `exception`.
 - Отмена через `IProcessHandler.RequestCancel()` и `ICancellationToken`.
 - Кооперативный abort через `IProcessAborter.ThrowAbortException()`.
@@ -182,12 +182,12 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 | Тип | Назначение |
 |---|---|
 | `Process` | Один процесс: стек `IEnumerator`, `Move()`, `state`, `isFailed`, `exception`, `RequestCancel()`. |
-| `ProcessState` | `WaitNextMove`, `Moving`, `Finished`. |
+| `ProcessState` | `WaitNextMove`, `Moving`, `Finishing`, `Finished`. `Finishing` — идёт dispose энумераторов. |
 | `IProcessHandler` | Публичный handle: состояние, ошибка, `RequestCancel()`. |
 | `IProcessAborter` | `ThrowAbortException()` — кооперативная остановка без статуса ошибки. |
 | `ICancellationToken` | Флаг `isCancelRequested` для проверок внутри процесса. |
-| `SerialProcessor` | Очередь процессов, строгий порядок. |
-| `ParallelProcessor` | Список активных процессов, по одному шагу на `Update`. |
+| `SerialProcessor` | Очередь процессов, строгий порядок; публичный `RequestCancelProcess(Process)`. |
+| `ParallelProcessor` | Список активных процессов, по одному шагу на `Update`; публичный `RequestCancelProcess(Process)`. |
 | `SerialProcessorWrapper` / `ParallelProcessorWrapper` | Публичная обёртка процессора: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
 | `UpdateProcessorDriver<TProcessor>` | Вызывает `Update()` у зарегистрированных процессоров. |
 | `ProcessFactory` | Создаёт `Process` с aborter и cancellation token. |
@@ -216,6 +216,7 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 4. Если несколько `finally` бросают исключения, они агрегируются внутри `DisposeEnumeratorsException`.
 5. Нормальное завершение итератора также выполняет его `finally` — это делает сгенерированный компилятором state machine.
 6. Исключение из `onException`-обработчика не теряется: оно оборачивается в `ExternalErrorHandlingException` и передаётся логгеру.
+7. Во время dispose состояние процесса — `Finishing`; в `Finished` оно переходит только после освобождения всех энумераторов. Повторный `RequestCancel()` из `finally` видит `Finishing` и ничего не делает.
 
 ```csharp
 IEnumerator Root()
@@ -255,14 +256,22 @@ if (process.state == ProcessState.Finished && process.isFailed)
 ### Отмена
 
 ```csharp
-IProcessHandler handler = serial.StartProcess(() => LongProcess());
+IProcessHandler handler = serialWrapper.StartProcess(() => LongProcess());
 handler.RequestCancel();
 ```
 
-- Если процесс ждёт следующего шага, отмена выполняется сразу.
+Отмена процесса, которым владеет конкретный процессор, должна идти через процессор:
+
+```csharp
+Process process = serialProcessor.StartProcess((_, _) => LongProcess());
+serialProcessor.RequestCancelProcess(process);
+```
+
+- Если процесс ждёт следующего шага, отмена выполняется сразу: `WaitNextMove → Finishing → Finished`.
 - Если процесс сейчас внутри `Move`, выставляется `ICancellationToken.isCancelRequested`, а отмена применяется в конце текущего `Move`.
 - Отмена диспозит энумераторы, поэтому `finally` выполняется.
 - Отменённый процесс не считается упавшим, если `finally` не бросил исключение.
+- Прямой `Process.RequestCancel()` для процесса в очереди не обновляет очередь процессора. Такой вызов оставит `Finished`-узел в очереди, и следующий `Update()` упадёт с `"process already finished"`. Это сделано намеренно: нарушение инварианта очереди — баг.
 
 ### Abort
 
@@ -346,8 +355,9 @@ parallel.Deinitialize();
 
 - переходы состояний и вложенность энумераторов;
 - проверка типов `yield return`;
-- `try/catch/finally`, порядок dispose и агрегация ошибок;
-- отмена до старта, во время `Move` и после завершения;
+- `try/catch/finally`, `Finishing`, порядок dispose и агрегация ошибок;
+- повторная отмена из `finally` без рекурсии;
+- отмена до старта, во время `Move` и после завершения через `RequestCancelProcess`;
 - abort с `finally` и без;
 - serial/parallel планирование и удаление завершённых процессов;
 - жизненный цикл wrapper, `Deinitialize`, драйверы;

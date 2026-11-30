@@ -16,9 +16,9 @@ The package does not use Unity coroutines, `Coroutine`, `YieldInstruction`, or `
 | Type | Role |
 |---|---|
 | `Process` | Owns a stack of enumerators, catches errors, stores the result, exposes `state`, `isFailed`, `exception`, `Move()`, `RequestCancel()`. |
-| `ProcessState` | `WaitNextMove`, `Moving`, `Finished`. |
+| `ProcessState` | `WaitNextMove`, `Moving`, `Finishing`, `Finished`. |
+| `BaseProcessor` | Processor contract: `StartProcess`, `Update`, public `RequestCancelProcess(Process)`. |
 | `ProcessFactory` | Creates a `Process` with a fresh `ProcessAborter` and `CancellationToken`. |
-| `BaseProcessor` | Internal processor contract: `StartProcess`, `Update`, cancel operations. |
 | `SerialProcessor` | FIFO queue; only the first process is moved. |
 | `ParallelProcessor` | Linked list of active processes; each is moved once per update. |
 | `BaseProcessorWrapper<T>` | Public lifecycle wrapper: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
@@ -32,7 +32,7 @@ The package does not use Unity coroutines, `Coroutine`, `YieldInstruction`, or `
 
 One `Move()` behaves as follows:
 
-1. `state` changes from `WaitNextMove` to `Moving`; moving a finished or already moving process throws.
+1. `state` changes from `WaitNextMove` to `Moving`; moving a finished, finishing, or already moving process throws.
 2. `MoveInternal()` takes the top enumerator and calls `MoveNext()`.
 3. If it returns `false`, the enumerator is popped. If the stack becomes empty, the process finishes.
 4. If it returns `true`, `Current` is inspected:
@@ -59,14 +59,16 @@ This is deliberate. Invoking a non-iterator method that returns `IEnumerator` ca
 - `Update()` advances only the head process.
 - When the head finishes, it is removed and the loop continues, so the next process can start in the same `Update()`.
 - A process that finishes in its first `Move()` is never queued.
-- Finished processes are removed without calling `Move()` again; this also makes direct `Process.RequestCancel()` safe.
-- `RequestCancelAllProcesses` captures the next linked-list node before removing the current one. Reading `Next` after removal is unsafe because `LinkedListNode` invalidates its links.
+- A `Finished` process must never be present in the queue. `Update()` calls `Move()` and lets it throw; this is an invariant violation, not a recoverable state.
+- Cancel queue-owned processes through `RequestCancelProcess(Process)` or `IProcessHandler`.
+- `RequestCancelAllProcesses` cancels the first process, then requires every queued process to finish synchronously; otherwise it throws. It captures the next linked-list node before removing the current one because `LinkedListNode` invalidates its links after removal.
 
 ## Parallel processor
 
 - `StartProcess` creates a process, performs the first `Move()`, and queues it only if it is not finished.
-- `Update()` visits every active process once, in insertion order.
-- Finished processes are removed during the same traversal.
+- `Update()` visits every active process once, in insertion order, and removes it after it finishes.
+- A `Finished` process must never be present at the start of a visit; `Update()` calls `Move()` and lets it throw.
+- `RequestCancelAllProcesses` removes canceled nodes from the queue.
 - A long or blocking step in one process delays the others; there is no time slicing inside a step.
 - Cancellation of one process does not affect the rest.
 
@@ -75,8 +77,8 @@ This is deliberate. Invoking a non-iterator method that returns `IEnumerator` ca
 `Process.Move()` is the only exception boundary:
 
 1. Any exception from any nested enumerator is caught there.
-2. `HandleInterruption` calls `HandleDisposeEnumerators`.
-3. All enumerators currently on the stack are disposed from innermost to outermost. This runs `finally` and `using` blocks.
+2. The process enters `Finishing`; `HandleInterruption` calls `HandleDisposeEnumerators`.
+3. All enumerators currently on the stack are disposed from innermost to outermost. This runs `finally` and `using` blocks. During disposal `state == Finishing`; it becomes `Finished` only after disposal completes.
 4. `ProcessAborter.ProcessAbortException` is special: it is not reported as a failure. A warning is logged, and the process finishes. If disposing during abort throws, that dispose error becomes the process failure.
 5. For normal failures, the original exception gets `Data["FullProcessStackTrace"]`, which contains the exception stack trace plus the current enumerator stack.
 6. If disposal succeeds, the original exception is stored. If disposal fails, the result is `AggregateException(original, DisposeEnumeratorsException)`.
@@ -91,11 +93,11 @@ Normal iterator completion runs `finally` in the generated state machine. Explic
 
 `Process.RequestCancel()`:
 
-- `Finished` — no-op; the cached failure must not be erased;
+- `Finished` or `Finishing` — no-op; the cached failure must not be erased and reentrant cancellation from `finally` must not recurse;
 - `Moving` — sets `ICancellationToken.isCancelRequested`; cancellation is applied at the end of the current `Move()`;
-- `WaitNextMove` — disposes enumerators and finishes immediately.
+- `WaitNextMove` — enters `Finishing`, disposes enumerators, then enters `Finished`.
 
-`IProcessHandler.RequestCancel()` routes through the owning processor, so the process is also removed from the queue. Calling `Process.RequestCancel()` directly is tested and supported because processors skip finished entries.
+`RequestCancelProcess(Process)` and `IProcessHandler.RequestCancel()` route through the owning processor, so the process is also removed from the queue. Calling `Process.RequestCancel()` directly on a queue-owned process finishes the process but does not update the processor queue; the next `Update()` throws. This is intentional: cancel through the processor.
 
 `Deinitialize()` cancels all processes and prevents new starts. The update driver removes a deinitialized processor on its next `Update()`.
 
