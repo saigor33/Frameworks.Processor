@@ -85,6 +85,11 @@ namespace Frameworks.Processor
 
         public ProcessState RequestCancel()
         {
+            if (state == ProcessState.Finished)
+            {
+                return state;
+            }
+
             if (state == ProcessState.Moving)
             {
                 _cancellationToken.RequestCancel();
