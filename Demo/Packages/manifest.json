@@ -19,6 +19,7 @@
     "com.unity.ugui": "2.0.0",
     "com.unity.visualscripting": "1.9.9",
     "com.saigor33.frameworks.processor": "file:../../Frameworks/com.saigor33.frameworks.processor",
+    "com.saigor33.frameworks.processor.tests": "file:../../Frameworks/com.saigor33.frameworks.processor.tests",
     "org.nuget.system.text.json": "10.0.2",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",
@@ -55,6 +56,9 @@
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0"
   },
+  "testables": [
+    "com.saigor33.frameworks.processor.tests"
+  ],
   "scopedRegistries": [
     {
       "name": "Unity NuGet",

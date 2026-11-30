@@ -1,7 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
 
-namespace Frameworks.Processor.Editor
+namespace Frameworks.Processor.Tests
 {
     [TestFixture]
     public class ProcessMovesTest
