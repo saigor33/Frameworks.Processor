@@ -45,6 +45,7 @@ namespace Frameworks.Processor
             state = state switch
             {
                 ProcessState.Finished => throw new Exception(message: "Frameworks.Processor: process already finished"),
+                ProcessState.Finishing => throw new Exception(message: "Frameworks.Processor: process is finishing"),
                 ProcessState.Moving => throw new Exception(message: "Frameworks.Processor: process already moving"),
                 ProcessState.WaitNextMove => ProcessState.Moving,
                 _ => state
@@ -56,6 +57,8 @@ namespace Frameworks.Processor
             }
             catch (Exception exception)
             {
+                state = ProcessState.Finishing;
+
                 Exception resultException = HandleInterruption(exception);
                 _exception = resultException;
                 state = ProcessState.Finished;
@@ -85,7 +88,7 @@ namespace Frameworks.Processor
 
         public ProcessState RequestCancel()
         {
-            if (state == ProcessState.Finished)
+            if (state == ProcessState.Finished || state == ProcessState.Finishing)
             {
                 return state;
             }
@@ -164,6 +167,8 @@ namespace Frameworks.Processor
 
         void Cancel()
         {
+            state = ProcessState.Finishing;
+
             bool isHandleDisposeEnumeratorsSuccess = HandleDisposeEnumerators(
                 out DisposeEnumeratorsException disposeEnumeratorsException
             );

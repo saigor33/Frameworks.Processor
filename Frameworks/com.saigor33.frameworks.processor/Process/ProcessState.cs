@@ -4,6 +4,7 @@
     {
         WaitNextMove,
         Moving,
+        Finishing,
         Finished
     }
 }
