@@ -59,28 +59,27 @@ namespace Frameworks.Processor
                 return;
             }
 
-            LinkedListNode<Process> firstProcessNode = _processQueue.First;
-            ProcessState firstProcessState = firstProcessNode.Value.RequestCancel();
-            if (firstProcessState == ProcessState.Finished)
-            {
-                _processQueue.Remove(firstProcessNode);
-            }
-
-            LinkedListNode<Process> currentProcessNode = firstProcessNode.Next;
+            LinkedListNode<Process> currentProcessNode = _processQueue.First;
+            bool isFirstProcess = true;
 
             while (currentProcessNode != null)
             {
+                LinkedListNode<Process> nextProcessNode = currentProcessNode.Next;
                 ProcessState processState = currentProcessNode.Value.RequestCancel();
-                if (processState != ProcessState.Finished)
+
+                if (processState == ProcessState.Finished)
+                {
+                    _processQueue.Remove(currentProcessNode);
+                }
+                else if (!isFirstProcess)
                 {
                     throw new Exception(
                         "Frameworks.Processor: Cancel all processes is failed. Process in queue is not stop synchronous"
                     );
                 }
 
-                LinkedListNode<Process> nextLinkedNode = currentProcessNode.Next;
-                _processQueue.Remove(currentProcessNode);
-                currentProcessNode = nextLinkedNode;
+                isFirstProcess = false;
+                currentProcessNode = nextProcessNode;
             }
         }
 
