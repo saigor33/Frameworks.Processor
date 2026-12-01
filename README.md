@@ -361,18 +361,79 @@ parallel.Deinitialize();
 
 ## Demo
 
-1. Откройте сцену `Demo/Assets/Scenes/Frameworks.Processor.unity`.
+1. Откройте сцену `Demo/Assets/Scenes/Client.Frameworks.Processor.unity`.
 2. Войдите в Play mode.
-3. Выберите объект `DemoRunner`.
-4. Запускайте сценарии через контекстное меню компонента:
-   - `Run Serial Scenario`;
-   - `Run Parallel Scenario`;
-   - `Run Exception Scenario`;
-   - `Run Abort Scenario`;
-   - `Run Cancel Scenario`;
-   - `Tick 1`, `Tick 20` для ручного шага.
+3. В левом верхнем углу появится OnGUI-панель:
+   - переключатель режима `Processor` / `Unity coroutine`;
+   - кнопки `Serial`, `Parallel`, `Exception`, `Abort`, `Cancel`;
+   - кнопки `Frames: no skip`, `Frames: skip`.
+4. В режиме `Processor` сценарии продвигаются в `DemoRunner.Update()`: один `Move` за кадр. В режиме `Unity coroutine` те же энумераторы запускаются через `StartCoroutine`.
+5. Все сообщения Demo пишутся в формате `Frame #{Time.frameCount}:{message}`.
 
-Вне Play mode сценарии запускаются и автоматически прокручивают 20 шагов, чтобы вывод был виден в Console.
+Контекстные меню компонента `DemoRunner` (`Run Serial Scenario`, `Run Parallel Scenario`, ...) тоже доступны. В Edit mode они автоматически прокручивают processor-сценарии на 20 шагов; frame-пример и coroutine-режим требуют Play mode.
+
+### Разница кадров: Processor vs Unity coroutine
+
+Пример использует три энумератора:
+
+```csharp
+IEnumerator RootEnumerator(bool skipFrame)
+{
+    DemoLog.Log($"[Frames] Root: before nested (skipFrame={skipFrame})");
+    yield return NestedEnumerator(skipFrame);
+    DemoLog.Log("[Frames] Root: after nested");
+}
+
+IEnumerator NestedEnumerator(bool skipFrame)
+{
+    DemoLog.Log("[Frames] Nested: before leaf");
+    yield return LeafEnumerator();
+    DemoLog.Log("[Frames] Nested: after leaf");
+
+    if (skipFrame)
+    {
+        DemoLog.Log("[Frames] Nested: before yield return null");
+        yield return null;
+        DemoLog.Log("[Frames] Nested: after yield return null");
+    }
+
+    DemoLog.Log("[Frames] Nested: exit");
+}
+
+IEnumerator LeafEnumerator()
+{
+    DemoLog.Log("[Frames] Leaf: yield break");
+    yield break;
+}
+```
+
+Запуск с `skipFrame = false`:
+
+| Processor | Unity coroutine |
+|---|---|
+| `Frame #1:[Frames] Root: before nested (skipFrame=False)` | `Frame #1:[Frames] Root: before nested (skipFrame=False)` |
+| `Frame #1:[Frames] Nested: before leaf` | `Frame #1:[Frames] Nested: before leaf` |
+| `Frame #1:[Frames] Leaf: yield break` | `Frame #1:[Frames] Leaf: yield break` |
+| `Frame #1:[Frames] Nested: after leaf` | `Frame #2:[Frames] Nested: after leaf` |
+| `Frame #1:[Frames] Nested: exit` | `Frame #2:[Frames] Nested: exit` |
+| `Frame #1:[Frames] Root: after nested` | `Frame #2:[Frames] Root: after nested` |
+
+Запуск с `skipFrame = true`:
+
+| Processor | Unity coroutine |
+|---|---|
+| `Frame #1:[Frames] Root: before nested (skipFrame=True)` | `Frame #1:[Frames] Root: before nested (skipFrame=True)` |
+| `Frame #1:[Frames] Nested: before leaf` | `Frame #1:[Frames] Nested: before leaf` |
+| `Frame #1:[Frames] Leaf: yield break` | `Frame #1:[Frames] Leaf: yield break` |
+| `Frame #1:[Frames] Nested: after leaf` | `Frame #2:[Frames] Nested: after leaf` |
+| `Frame #1:[Frames] Nested: before yield return null` | `Frame #2:[Frames] Nested: before yield return null` |
+| `Frame #2:[Frames] Nested: after yield return null` | `Frame #3:[Frames] Nested: after yield return null` |
+| `Frame #2:[Frames] Nested: exit` | `Frame #3:[Frames] Nested: exit` |
+| `Frame #2:[Frames] Root: after nested` | `Frame #3:[Frames] Root: after nested` |
+
+Номера кадров приведены относительно запуска сценария.
+
+В processor-режиме вложенный `IEnumerator` продвигается в том же `Move`, поэтому цепочка `Root → Nested → Leaf` при `skipFrame = false` завершается за один кадр. Unity coroutine переходит на следующий кадр на `yield return <IEnumerator>` даже для `LeafEnumerator`, который сразу делает `yield break`. При `skipFrame = true` явный `yield return null` добавляет ещё один кадр: processor тратит два кадра, Unity — три.
 
 ## Разработка
 
