@@ -1,6 +1,6 @@
 {
     "name": "Client.Demo",
-    "rootNamespace": "Frameworks.Processor.Demo",
+    "rootNamespace": "Client.Frameworks.Processor.Demo",
     "references": [
         "saigor33.Frameworks.Processor"
     ],

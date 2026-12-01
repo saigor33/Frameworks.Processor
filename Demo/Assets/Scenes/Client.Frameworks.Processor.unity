@@ -147,7 +147,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 254345b096a378b40bd77aa3526d47ed, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Frameworks.Processor::Frameworks.Processor.Demo.DemoRunner
+  m_EditorClassIdentifier: Client.Demo::Client.Frameworks.Processor.Demo.DemoRunner
 --- !u!4 &541984308
 Transform:
   m_ObjectHideFlags: 0
