@@ -68,7 +68,6 @@ namespace Frameworks.Processor.Tests
         IEnumerator ThrowingProcess(Exception exception)
         {
             throw exception;
-            yield break;
         }
 
         IEnumerator WaitingProcess(Action onFinally)

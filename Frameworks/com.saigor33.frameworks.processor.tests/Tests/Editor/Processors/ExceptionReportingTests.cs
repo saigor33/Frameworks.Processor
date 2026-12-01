@@ -119,7 +119,6 @@ namespace Frameworks.Processor.Tests
         IEnumerator ThrowingProcess(Exception exception)
         {
             throw exception;
-            yield break;
         }
 
         IEnumerator AbortProcess(IProcessAborter aborter)
