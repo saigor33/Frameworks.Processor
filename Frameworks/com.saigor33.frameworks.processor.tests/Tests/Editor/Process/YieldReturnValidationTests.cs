@@ -7,43 +7,46 @@ namespace Frameworks.Processor.Tests
     [TestFixture]
     public class YieldReturnValidationTests
     {
+        RecordingExceptionLogger _logger;
+        SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logger = new RecordingExceptionLogger();
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
+        }
+
         [Test]
         public void YieldReturnIEnumerableIsRejected()
         {
-            var logger = new RecordingExceptionLogger();
-            Process process = ProcessTestFactory.CreateProcess(EnumerableProcess(), logger);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(EnumerableProcess);
 
-            process.Move();
-
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.TypeOf<UnsupportedIEnumerableYieldReturnTypeException>());
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.TypeOf<UnsupportedIEnumerableYieldReturnTypeException>());
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
         }
 
         [Test]
         public void YieldReturnStringIsRejectedAsIEnumerable()
         {
-            var logger = new RecordingExceptionLogger();
-            Process process = ProcessTestFactory.CreateProcess(StringProcess(), logger);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(StringProcess);
 
-            process.Move();
-
-            Assert.That(process.exception, Is.TypeOf<UnsupportedIEnumerableYieldReturnTypeException>());
+            Assert.That(handler.exception, Is.TypeOf<UnsupportedIEnumerableYieldReturnTypeException>());
         }
 
         [Test]
         public void YieldReturnUnknownTypeReportsTypeFullName()
         {
-            var logger = new RecordingExceptionLogger();
-            Process process = ProcessTestFactory.CreateProcess(UnknownTypeProcess(), logger);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(UnknownTypeProcess);
 
-            process.Move();
-
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.exception, Is.TypeOf<UnhandledYieldReturnTypeException>());
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.exception, Is.TypeOf<UnhandledYieldReturnTypeException>());
             Assert.That(
-                process.exception.Data["TypeFullName"],
+                handler.exception.Data["TypeFullName"],
                 Is.EqualTo(typeof(object).FullName)
             );
         }
@@ -51,15 +54,13 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void YieldReturnEnumeratorIsSupported()
         {
-            var logger = new RecordingExceptionLogger();
-            Process process = ProcessTestFactory.CreateProcess(EnumeratorProcess(), logger);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(EnumeratorProcess);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            process.Move();
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            _serialProcessor.Update();
 
-            process.Move();
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(logger.Exceptions, Is.Empty);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         IEnumerator EnumerableProcess()

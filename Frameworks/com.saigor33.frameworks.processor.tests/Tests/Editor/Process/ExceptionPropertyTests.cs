@@ -7,44 +7,49 @@ namespace Frameworks.Processor.Tests
     [TestFixture]
     public class ExceptionPropertyTests
     {
+        RecordingExceptionLogger _logger;
+        SerialProcessorWrapper _serialProcessorWrapper;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logger = new RecordingExceptionLogger();
+            var serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(serialProcessor);
+        }
+
         [Test]
         public void ThrowsWhileProcessIsNotFinished()
         {
-            Process process = ProcessTestFactory.CreateProcess(WaitingProcess());
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(WaitingProcess);
 
-            Assert.Throws<Exception>(() => _ = process.isFailed);
-            Assert.Throws<Exception>(() => _ = process.exception);
+            Assert.Throws<Exception>(() => _ = handler.isFailed);
+            Assert.Throws<Exception>(() => _ = handler.exception);
         }
 
         [Test]
         public void ReturnsStoredFailure()
         {
-            var logger = new RecordingExceptionLogger();
             var expectedException = new InvalidOperationException("test exception");
-            Process process = ProcessTestFactory.CreateProcess(
-                ThrowingProcess(expectedException),
-                logger
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                () => ThrowingProcess(expectedException)
             );
 
-            process.Move();
-
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.SameAs(expectedException));
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
-            Assert.That(logger.Exceptions[0], Is.SameAs(expectedException));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.SameAs(expectedException));
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(_logger.Exceptions[0], Is.SameAs(expectedException));
         }
 
         [Test]
         public void ThrowsWhenProcessFinishedSuccessfully()
         {
-            Process process = ProcessTestFactory.CreateProcess(OnlyBreakProcess());
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
 
-            process.Move();
-
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
-            Assert.Throws<Exception>(() => _ = process.exception);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.False);
+            Assert.Throws<Exception>(() => _ = handler.exception);
         }
 
         IEnumerator WaitingProcess()

@@ -8,82 +8,75 @@ namespace Frameworks.Processor.Tests
     [TestFixture]
     public class FinallyTests
     {
+        RecordingExceptionLogger _logger;
+        SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logger = new RecordingExceptionLogger();
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
+        }
+
         [Test]
         public void FinallyRunsOnNormalCompletion()
         {
-            var logger = new RecordingExceptionLogger();
             bool finallyCalled = false;
-            Process process = ProcessTestFactory.CreateProcess(
-                ProcessWithFinally(() => finallyCalled = true),
-                logger
-            );
+            IProcessHandler handler = Start(() => ProcessWithFinally(() => finallyCalled = true));
 
-            process.Move();
             Assert.That(finallyCalled, Is.False);
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            process.Move();
+            Tick();
 
             Assert.That(finallyCalled, Is.True);
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.False);
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void OuterFinallyRunsWhenInnerThrows()
         {
-            var logger = new RecordingExceptionLogger();
             var order = new List<string>();
-            Process process = ProcessTestFactory.CreateProcess(
-                RootWithThrowingInner(order),
-                logger
-            );
+            IProcessHandler handler = Start(() => RootWithThrowingInner(order));
 
-            process.Move();
-            process.Move();
+            Tick();
 
             Assert.That(order, Is.EqualTo(new[] { "inner:finally", "root:finally" }));
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.TypeOf<InvalidOperationException>());
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.TypeOf<InvalidOperationException>());
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
         }
 
         [Test]
         public void DisposeOrderIsInnerToOuterOnCancel()
         {
-            var logger = new RecordingExceptionLogger();
             var order = new List<string>();
-            var serialProcessor = new SerialProcessor(new ProcessFactory(logger));
-            var wrapper = new SerialProcessorWrapper(serialProcessor);
+            IProcessHandler handler = Start(() => RootWithFinallyChain(order));
 
-            IProcessHandler handler = wrapper.StartProcess(() => RootWithFinallyChain(order));
             handler.RequestCancel();
 
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(order, Is.EqualTo(new[] { "3:finally", "2:finally", "1:finally" }));
             Assert.That(handler.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void OriginalExceptionAndFinallyExceptionAreAggregated()
         {
-            var logger = new RecordingExceptionLogger();
             var expectedException = new InvalidOperationException("original");
-            Process process = ProcessTestFactory.CreateProcess(
-                RootWithThrowingFinally(expectedException),
-                logger
-            );
+            IProcessHandler handler = Start(() => RootWithThrowingFinally(expectedException));
 
-            process.Move();
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.TypeOf<AggregateException>());
 
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.TypeOf<AggregateException>());
-
-            var aggregateException = (AggregateException)process.exception;
+            var aggregateException = (AggregateException)handler.exception;
             Assert.That(aggregateException.InnerExceptions, Has.Count.EqualTo(2));
             Assert.That(aggregateException.InnerExceptions[0], Is.SameAs(expectedException));
             Assert.That(
@@ -94,23 +87,17 @@ namespace Frameworks.Processor.Tests
                 aggregateException.InnerExceptions[1].InnerException,
                 Is.TypeOf<ApplicationException>()
             );
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
-            Assert.That(logger.Exceptions[0], Is.SameAs(process.exception));
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(_logger.Exceptions[0], Is.SameAs(handler.exception));
         }
 
         [Test]
         public void MultipleFinallyExceptionsAreAggregated()
         {
-            var logger = new RecordingExceptionLogger();
             var expectedException = new InvalidOperationException("original");
-            Process process = ProcessTestFactory.CreateProcess(
-                RootWithMultipleThrowingFinally(expectedException),
-                logger
-            );
+            IProcessHandler handler = Start(() => RootWithMultipleThrowingFinally(expectedException));
 
-            process.Move();
-
-            var aggregateException = (AggregateException)process.exception;
+            var aggregateException = (AggregateException)handler.exception;
             Assert.That(aggregateException.InnerExceptions, Has.Count.EqualTo(2));
             Assert.That(aggregateException.InnerExceptions[0], Is.SameAs(expectedException));
 
@@ -124,40 +111,41 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CatchInsideProcessPreventsFailure()
         {
-            var logger = new RecordingExceptionLogger();
             bool caught = false;
-            Process process = ProcessTestFactory.CreateProcess(
-                ProcessWithCatch(() => caught = true),
-                logger
-            );
+            IProcessHandler handler = Start(() => ProcessWithCatch(() => caught = true));
 
-            process.Move();
             Assert.That(caught, Is.True);
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            process.Move();
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
+            Tick();
+
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.False);
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void ExceptionFromFinallyOnNormalCompletionIsFailure()
         {
-            var logger = new RecordingExceptionLogger();
-            Process process = ProcessTestFactory.CreateProcess(
-                ProcessWithThrowingFinally(),
-                logger
-            );
+            IProcessHandler handler = Start(ProcessWithThrowingFinally);
 
-            process.Move();
-            process.Move();
+            Tick();
 
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.TypeOf<ApplicationException>());
-            Assert.That(process.exception.Message, Is.EqualTo("finally"));
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.TypeOf<ApplicationException>());
+            Assert.That(handler.exception.Message, Is.EqualTo("finally"));
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
+        }
+
+        IProcessHandler Start(Func<IEnumerator> enumeratorFunc)
+        {
+            return _serialProcessorWrapper.StartProcess(enumeratorFunc);
+        }
+
+        void Tick()
+        {
+            _serialProcessor.Update();
         }
 
         IEnumerator ProcessWithFinally(Action onFinally)

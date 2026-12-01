@@ -8,25 +8,24 @@ namespace Frameworks.Processor.Tests
     public class ExceptionReportingTests
     {
         RecordingExceptionLogger _logger;
+        SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
 
         [SetUp]
         public void SetUp()
         {
             _logger = new RecordingExceptionLogger();
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
         }
 
         [Test]
         public void DefaultLoggerReceivesFailure()
         {
             var expectedException = new InvalidOperationException("original");
-            Process process = ProcessTestFactory.CreateProcess(
-                ThrowingProcess(expectedException),
-                _logger
-            );
+            IProcessHandler handler = Start(() => ThrowingProcess(expectedException));
 
-            process.Move();
-
-            Assert.That(process.exception, Is.SameAs(expectedException));
+            Assert.That(handler.exception, Is.SameAs(expectedException));
             Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
             Assert.That(_logger.Exceptions[0], Is.SameAs(expectedException));
         }
@@ -36,16 +35,13 @@ namespace Frameworks.Processor.Tests
         {
             var expectedException = new InvalidOperationException("original");
             Exception reportedException = null;
-            Process process = ProcessTestFactory.CreateProcess(
-                ThrowingProcess(expectedException),
-                _logger,
+            IProcessHandler handler = Start(
+                () => ThrowingProcess(expectedException),
                 exception => reportedException = exception
             );
 
-            process.Move();
-
             Assert.That(reportedException, Is.SameAs(expectedException));
-            Assert.That(process.exception, Is.SameAs(expectedException));
+            Assert.That(handler.exception, Is.SameAs(expectedException));
             Assert.That(_logger.Exceptions, Is.Empty);
         }
 
@@ -54,9 +50,8 @@ namespace Frameworks.Processor.Tests
         {
             var expectedException = new InvalidOperationException("original");
             Exception reportedException = null;
-            Process process = ProcessTestFactory.CreateProcess(
-                ThrowingProcess(expectedException),
-                _logger,
+            IProcessHandler handler = Start(
+                () => ThrowingProcess(expectedException),
                 exception =>
                 {
                     reportedException = exception;
@@ -64,10 +59,8 @@ namespace Frameworks.Processor.Tests
                 }
             );
 
-            process.Move();
-
             Assert.That(reportedException, Is.SameAs(expectedException));
-            Assert.That(process.exception, Is.SameAs(expectedException));
+            Assert.That(handler.exception, Is.SameAs(expectedException));
             Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
             Assert.That(_logger.Exceptions[0], Is.TypeOf<ExternalErrorHandlingException>());
 
@@ -83,36 +76,44 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CleanAbortDoesNotCallOnException()
         {
-            var aborter = new ProcessAborter();
             bool onExceptionCalled = false;
-            Process process = new Process(
-                _logger,
-                aborter,
-                new CancellationToken(),
-                AbortProcess(aborter),
+            IProcessHandler handler = Start(
+                (aborter, _) => AbortProcess(aborter),
                 _ => onExceptionCalled = true
             );
 
-            process.Move();
-            process.Move();
+            _serialProcessor.Update();
 
             Assert.That(onExceptionCalled, Is.False);
             Assert.That(_logger.Exceptions, Is.Empty);
-            Assert.That(process.isFailed, Is.False);
+            Assert.That(handler.isFailed, Is.False);
         }
 
         [Test]
         public void FailureContainsFullProcessStackTrace()
         {
-            Process process = ProcessTestFactory.CreateProcess(NestedThrowingProcess(), _logger);
+            IProcessHandler handler = Start(NestedThrowingProcess);
 
-            process.Move();
-            process.Move();
+            _serialProcessor.Update();
 
-            Assert.That(process.exception.Data.Contains("FullProcessStackTrace"), Is.True);
-            var stackTrace = (string)process.exception.Data["FullProcessStackTrace"];
+            Assert.That(handler.exception.Data.Contains("FullProcessStackTrace"), Is.True);
+            var stackTrace = (string)handler.exception.Data["FullProcessStackTrace"];
             Assert.That(stackTrace, Does.Contain("<StackTrace from exception:>"));
             Assert.That(stackTrace, Does.Contain("NestedThrowingProcess"));
+        }
+
+        IProcessHandler Start(
+            Func<IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
+        {
+            return _serialProcessorWrapper.StartProcess(enumeratorFunc, onException);
+        }
+
+        IProcessHandler Start(
+            Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
+        {
+            return _serialProcessorWrapper.StartProcess(enumeratorFunc, onException);
         }
 
         IEnumerator ThrowingProcess(Exception exception)
@@ -121,7 +122,7 @@ namespace Frameworks.Processor.Tests
             yield break;
         }
 
-        IEnumerator AbortProcess(ProcessAborter aborter)
+        IEnumerator AbortProcess(IProcessAborter aborter)
         {
             yield return null;
             aborter.ThrowAbortException();

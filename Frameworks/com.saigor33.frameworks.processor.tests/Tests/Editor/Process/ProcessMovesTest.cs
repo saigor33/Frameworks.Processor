@@ -10,6 +10,8 @@ namespace Frameworks.Processor.Tests
         int _testValue;
         List<string> _trace;
         RecordingExceptionLogger _logger;
+        SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
 
         [SetUp]
         public void SetUp()
@@ -17,101 +19,121 @@ namespace Frameworks.Processor.Tests
             _testValue = 0;
             _trace = new List<string>();
             _logger = new RecordingExceptionLogger();
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 0, ProcessState.Finished)]
-        public void OnlyBreakTest(int movesCount, int targetValue, ProcessState processState)
+        public void OnlyBreakFinishesOnStart()
         {
-            Execute(OnlyBreakProcess(), movesCount, targetValue, processState);
+            IProcessHandler handler = StartProcess(OnlyBreakProcess());
+
+            Assert.That(_testValue, Is.EqualTo(0));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 0, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 0, ProcessState.Finished)]
-        public void OnlyReturnNullTest(int movesCount, int targetValue, ProcessState processState)
+        public void OnlyReturnNullWaitsThenFinishes()
         {
-            Execute(OnlyReturnNullProcess(), movesCount, targetValue, processState);
+            IProcessHandler handler = StartProcess(OnlyReturnNullProcess());
+
+            Assert.That(_testValue, Is.EqualTo(0));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
+
+            Tick();
+
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 1, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 2, ProcessState.Finished)]
-        public void IncYieldIncTest(int movesCount, int targetValue, ProcessState processState)
+        public void IncYieldIncRunsFirstPartOnStart()
         {
-            Execute(IncYieldIncProcess(), movesCount, targetValue, processState);
+            IProcessHandler handler = StartProcess(IncYieldIncProcess());
+
+            Assert.That(_testValue, Is.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
+
+            Tick();
+
+            Assert.That(_testValue, Is.EqualTo(2));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
-        [TestCase(arg1: 0, arg2: 0, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 1, arg2: 1, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 2, arg2: 3, ProcessState.WaitNextMove)]
-        [TestCase(arg1: 3, arg2: 4, ProcessState.Finished)]
-        public void NestedIncYieldIncTwiceTest(int movesCount, int targetValue, ProcessState processState)
+        public void NestedIncYieldIncTwice()
         {
-            Execute(NestedIncYieldIncTwiceProcess(), movesCount, targetValue, processState);
+            IProcessHandler handler = StartProcess(NestedIncYieldIncTwiceProcess());
+
+            Assert.That(_testValue, Is.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
+
+            Tick();
+
+            Assert.That(_testValue, Is.EqualTo(3));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
+
+            Tick();
+
+            Assert.That(_testValue, Is.EqualTo(4));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void NestedEnumeratorStartsInSameMove()
         {
-            Process process = ProcessTestFactory.CreateProcess(NestedTraceProcess(), _logger);
-
-            process.Move();
+            IProcessHandler handler = StartProcess(NestedTraceProcess());
 
             Assert.That(_trace, Is.EqualTo(new[] { "root:start", "inner:start" }));
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            process.Move();
+            Tick();
 
             Assert.That(
                 _trace,
                 Is.EqualTo(new[] { "root:start", "inner:start", "inner:end", "root:end" })
             );
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void DeepNestedEnumeratorFinishesInOrder()
         {
-            Process process = ProcessTestFactory.CreateProcess(Level1Process(), _logger);
+            IProcessHandler handler = StartProcess(Level1Process());
 
-            process.Move();
             Assert.That(_trace, Is.EqualTo(new[] { "1:start", "2:start", "3:start" }));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            process.Move();
+            Tick();
+
             Assert.That(
                 _trace,
                 Is.EqualTo(new[] { "1:start", "2:start", "3:start", "3:end", "2:end", "1:end" })
             );
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
         }
 
         [Test]
-        public void MoveAfterFinishThrows()
+        public void UpdateAfterFinishDoesNothing()
         {
-            Process process = ProcessTestFactory.CreateProcess(OnlyBreakProcess(), _logger);
-            process.Move();
+            StartProcess(OnlyBreakProcess());
 
-            Assert.Throws<System.Exception>(() => process.Move());
+            Assert.DoesNotThrow(() => _serialProcessor.Update());
+            Assert.That(_serialProcessor.isQueueEmpty, Is.True);
         }
 
-        void Execute(IEnumerator enumerator, int movesCount, int targetValue, ProcessState processState)
+        IProcessHandler StartProcess(IEnumerator enumerator)
         {
-            Process process = ProcessTestFactory.CreateProcess(enumerator, _logger);
+            return _serialProcessorWrapper.StartProcess(() => enumerator);
+        }
 
-            for (int i = 0; i < movesCount; i++)
-            {
-                process.Move();
-            }
-
-            Assert.That(_testValue, Is.EqualTo(targetValue));
-            Assert.That(process.state, Is.EqualTo(processState));
-            Assert.That(_logger.Exceptions, Is.Empty);
+        void Tick()
+        {
+            _serialProcessor.Update();
         }
 
         IEnumerator OnlyBreakProcess()

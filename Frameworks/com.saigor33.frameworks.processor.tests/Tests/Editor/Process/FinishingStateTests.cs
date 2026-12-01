@@ -7,19 +7,27 @@ namespace Frameworks.Processor.Tests
     [TestFixture]
     public class FinishingStateTests
     {
+        RecordingExceptionLogger _logger;
+        SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logger = new RecordingExceptionLogger();
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
+        }
+
         [Test]
         public void FinallySeesFinishingAndReentrantCancelIsNoOp()
         {
-            var logger = new RecordingExceptionLogger();
-            var serialProcessor = new SerialProcessor(new ProcessFactory(logger));
-            var wrapper = new SerialProcessorWrapper(serialProcessor);
-
             IProcessHandler handler = null;
             ProcessState stateInFinally = default;
             ProcessState reentrantCancelState = default;
             int finallyCount = 0;
 
-            handler = wrapper.StartProcess(
+            handler = _serialProcessorWrapper.StartProcess(
                 () => ProcessWithFinally(() =>
                 {
                     stateInFinally = handler.state;
@@ -36,57 +44,48 @@ namespace Frameworks.Processor.Tests
             Assert.That(reentrantCancelState, Is.EqualTo(ProcessState.Finishing));
             Assert.That(finallyCount, Is.EqualTo(1));
             Assert.That(handler.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void FailureFinallySeesFinishing()
         {
-            var logger = new RecordingExceptionLogger();
             var expectedException = new InvalidOperationException("boom");
-            Process process = null;
+            IProcessHandler handler = null;
             ProcessState stateInFinally = default;
 
-            process = ProcessTestFactory.CreateProcess(
-                ThrowingRootWithFinally(
+            handler = _serialProcessorWrapper.StartProcess(
+                () => ThrowingRootWithFinally(
                     expectedException,
-                    () => stateInFinally = process.state
-                ),
-                logger
+                    () => stateInFinally = handler.state
+                )
             );
 
-            process.Move();
-            process.Move();
+            _serialProcessor.Update();
 
             Assert.That(stateInFinally, Is.EqualTo(ProcessState.Finishing));
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.SameAs(expectedException));
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.SameAs(expectedException));
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
         }
 
         [Test]
         public void AbortFinallySeesFinishing()
         {
-            var logger = new RecordingExceptionLogger();
-            var aborter = new ProcessAborter();
-            Process process = null;
+            IProcessHandler handler = null;
             ProcessState stateInFinally = default;
 
-            process = new Process(
-                logger,
-                aborter,
-                new CancellationToken(),
-                AbortRootWithFinally(aborter, () => stateInFinally = process.state)
+            handler = _serialProcessorWrapper.StartProcess(
+                (aborter, _) => AbortRootWithFinally(aborter, () => stateInFinally = handler.state)
             );
 
-            process.Move();
-            process.Move();
+            _serialProcessor.Update();
 
             Assert.That(stateInFinally, Is.EqualTo(ProcessState.Finishing));
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.False);
+            Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         IEnumerator ProcessWithFinally(Action onFinally)
@@ -119,7 +118,7 @@ namespace Frameworks.Processor.Tests
             throw exception;
         }
 
-        IEnumerator AbortRootWithFinally(ProcessAborter aborter, Action onFinally)
+        IEnumerator AbortRootWithFinally(IProcessAborter aborter, Action onFinally)
         {
             try
             {
@@ -131,7 +130,7 @@ namespace Frameworks.Processor.Tests
             }
         }
 
-        IEnumerator AbortInner(ProcessAborter aborter)
+        IEnumerator AbortInner(IProcessAborter aborter)
         {
             yield return null;
             aborter.ThrowAbortException();

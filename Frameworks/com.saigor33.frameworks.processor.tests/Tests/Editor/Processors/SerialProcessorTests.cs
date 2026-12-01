@@ -9,6 +9,7 @@ namespace Frameworks.Processor.Tests
     {
         RecordingExceptionLogger _logger;
         SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
         List<string> _trace;
 
         [SetUp]
@@ -16,16 +17,19 @@ namespace Frameworks.Processor.Tests
         {
             _logger = new RecordingExceptionLogger();
             _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
             _trace = new List<string>();
         }
 
         [Test]
         public void StartProcessExecutesFirstStepImmediately()
         {
-            Process process = _serialProcessor.StartProcess((_, _) => StepsProcess("A", 2));
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 2)
+            );
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1" }));
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
             Assert.That(_serialProcessor.isQueueEmpty, Is.False);
             Assert.That(_logger.Exceptions, Is.Empty);
         }
@@ -33,8 +37,12 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void SecondProcessWaitsForFirst()
         {
-            Process first = _serialProcessor.StartProcess((_, _) => StepsProcess("A", 3));
-            Process second = _serialProcessor.StartProcess((_, _) => StepsProcess("B", 2));
+            IProcessHandler first = _serialProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 3)
+            );
+            IProcessHandler second = _serialProcessorWrapper.StartProcess(
+                () => StepsProcess("B", 2)
+            );
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1" }));
             Assert.That(second.state, Is.EqualTo(ProcessState.WaitNextMove));
@@ -69,9 +77,9 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ProcessFinishedInFirstMoveIsNotQueued()
         {
-            Process process = _serialProcessor.StartProcess((_, _) => OnlyBreakProcess());
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
 
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(_serialProcessor.isQueueEmpty, Is.True);
         }
 

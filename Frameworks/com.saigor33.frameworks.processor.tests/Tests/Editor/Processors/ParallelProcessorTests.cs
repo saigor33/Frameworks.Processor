@@ -24,19 +24,27 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void StartProcessExecutesFirstStepImmediately()
         {
-            Process process = _parallelProcessor.StartProcess((_, _) => StepsProcess("A", 2));
+            IProcessHandler handler = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 2)
+            );
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1" }));
-            Assert.That(process.state, Is.EqualTo(ProcessState.WaitNextMove));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
             Assert.That(_logger.Exceptions, Is.Empty);
         }
 
         [Test]
         public void ProcessesAreInterleavedOneStepPerUpdate()
         {
-            Process first = _parallelProcessor.StartProcess((_, _) => StepsProcess("A", 3));
-            Process second = _parallelProcessor.StartProcess((_, _) => StepsProcess("B", 3));
-            Process third = _parallelProcessor.StartProcess((_, _) => StepsProcess("C", 2));
+            IProcessHandler first = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 3)
+            );
+            IProcessHandler second = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("B", 3)
+            );
+            IProcessHandler third = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("C", 2)
+            );
 
             Assert.That(_trace, Is.EqualTo(new[] { "A:1", "B:1", "C:1" }));
 
@@ -63,8 +71,12 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void FinishedProcessDoesNotAffectOthers()
         {
-            Process shortProcess = _parallelProcessor.StartProcess((_, _) => StepsProcess("A", 1));
-            Process longProcess = _parallelProcessor.StartProcess((_, _) => StepsProcess("B", 3));
+            IProcessHandler shortProcess = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 1)
+            );
+            IProcessHandler longProcess = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("B", 3)
+            );
 
             _parallelProcessor.Update();
             Assert.That(shortProcess.state, Is.EqualTo(ProcessState.Finished));
@@ -83,17 +95,21 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ProcessFinishedInFirstMoveIsNotQueued()
         {
-            Process process = _parallelProcessor.StartProcess((_, _) => OnlyBreakProcess());
+            IProcessHandler handler = _parallelProcessorWrapper.StartProcess(OnlyBreakProcess);
 
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.DoesNotThrow(() => _parallelProcessor.Update());
         }
 
         [Test]
         public void CancelOneProcessKeepsOthersRunning()
         {
-            IProcessHandler first = _parallelProcessorWrapper.StartProcess(() => StepsProcess("A", 3));
-            IProcessHandler second = _parallelProcessorWrapper.StartProcess(() => StepsProcess("B", 3));
+            IProcessHandler first = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("A", 3)
+            );
+            IProcessHandler second = _parallelProcessorWrapper.StartProcess(
+                () => StepsProcess("B", 3)
+            );
 
             first.RequestCancel();
             _parallelProcessor.Update();
