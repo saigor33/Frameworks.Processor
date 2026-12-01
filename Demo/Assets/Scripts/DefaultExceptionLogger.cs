@@ -1,10 +1,10 @@
 ﻿using System;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Unicode;
+using System.Collections;
+using System.Text;
+using Frameworks.Processor;
 using UnityEngine;
 
-namespace Frameworks.Processor
+namespace Client.Frameworks.Processor.Demo
 {
     public class DefaultExceptionLogger : IDefaultExceptionLogger
     {
@@ -33,19 +33,24 @@ namespace Frameworks.Processor
 
         void LogException(Exception exception)
         {
-            var jsonSerializerOptions = new JsonSerializerOptions
-            {
-                Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
-                WriteIndented = true
-            };
-            string dataJson = JsonSerializer.Serialize(exception.Data, jsonSerializerOptions);
-            string json = System.Text.RegularExpressions.Regex.Unescape(dataJson);
+            var stringBuilder = new StringBuilder();
+            stringBuilder.AppendLine($"#{Time.frameCount}: Process exception.");
+            stringBuilder.AppendLine($"\tType={exception.GetType()}");
+            stringBuilder.AppendLine($"\tMessage={exception.Message},");
+            stringBuilder.AppendLine($"\tStackTrace=\n\t\t{exception.StackTrace},");
+            stringBuilder.AppendLine($"\tData=");
+            stringBuilder.AppendLine($"\t\t[");
 
-            Debug.LogError(
-                $"#{Time.frameCount}: type={exception.GetType()}, message={exception.Message}\n"
-                + $"StackTrace=\n{exception.StackTrace},\n"
-                + $"Data=\n{json}"
-            );
+            foreach (DictionaryEntry entry in exception.Data)
+            {
+                string key = entry.Key.ToString();
+                string value = entry.Value.ToString();
+                stringBuilder.AppendLine($"\t\t\t ['{key}'] - {value}");
+            }
+
+            stringBuilder.AppendLine($"\t\t]");
+
+            Debug.LogError(stringBuilder);
         }
     }
 }

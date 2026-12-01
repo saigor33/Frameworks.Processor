@@ -78,7 +78,7 @@ namespace Frameworks.Processor
                 if (processState != ProcessState.Finished)
                 {
                     throw new Exception(
-                        "Frameworks.Processor: Cancel all processes is failed. Process in queue is not stop synchronous"
+                        "Frameworks.Processor: Canceling all processes is failed. Queued process can't stop synchronously"
                     );
                 }
 

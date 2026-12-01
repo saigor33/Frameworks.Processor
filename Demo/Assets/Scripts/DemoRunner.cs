@@ -1,13 +1,14 @@
 using System;
 using System.Collections;
+using Frameworks.Processor;
 using UnityEngine;
 
-namespace Frameworks.Processor.Demo
+namespace Client.Frameworks.Processor.Demo
 {
     public class DemoRunner : MonoBehaviour
     {
-        UpdateProcessorDriver<SerialProcessor> _serialDriver;
-        UpdateProcessorDriver<ParallelProcessor> _parallelDriver;
+        UpdateProcessorDriver<SerialProcessor> _serialProcessorDriver;
+        UpdateProcessorDriver<ParallelProcessor> _parallelProcessorDriver;
         ProcessorsFactory _processorsFactory;
         SerialProcessorWrapper _serialProcessor;
         ParallelProcessorWrapper _parallelProcessor;
@@ -16,12 +17,12 @@ namespace Frameworks.Processor.Demo
         {
             var logger = new DefaultExceptionLogger();
             var processFactory = new ProcessFactory(logger);
-            _serialDriver = new UpdateProcessorDriver<SerialProcessor>();
-            _parallelDriver = new UpdateProcessorDriver<ParallelProcessor>();
+            _serialProcessorDriver = new UpdateProcessorDriver<SerialProcessor>();
+            _parallelProcessorDriver = new UpdateProcessorDriver<ParallelProcessor>();
             _processorsFactory = new ProcessorsFactory(
                 processFactory,
-                _serialDriver,
-                _parallelDriver
+                _serialProcessorDriver,
+                _parallelProcessorDriver
             );
             _serialProcessor = _processorsFactory.CreateSerialProcessor();
             _parallelProcessor = _processorsFactory.CreateParallelProcessor();
@@ -110,8 +111,8 @@ namespace Frameworks.Processor.Demo
         {
             for (int i = 0; i < count; i++)
             {
-                _serialDriver.Update();
-                _parallelDriver.Update();
+                _serialProcessorDriver.Update();
+                _parallelProcessorDriver.Update();
             }
         }
 
