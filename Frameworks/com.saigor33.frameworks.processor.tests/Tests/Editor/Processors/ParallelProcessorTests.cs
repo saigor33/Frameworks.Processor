@@ -9,6 +9,7 @@ namespace Frameworks.Processor.Tests
     {
         RecordingExceptionLogger _logger;
         ParallelProcessor _parallelProcessor;
+        ParallelProcessorWrapper _parallelProcessorWrapper;
         List<string> _trace;
 
         [SetUp]
@@ -16,6 +17,7 @@ namespace Frameworks.Processor.Tests
         {
             _logger = new RecordingExceptionLogger();
             _parallelProcessor = new ParallelProcessor(new ProcessFactory(_logger));
+            _parallelProcessorWrapper = new ParallelProcessorWrapper(_parallelProcessor);
             _trace = new List<string>();
         }
 
@@ -90,10 +92,10 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CancelOneProcessKeepsOthersRunning()
         {
-            Process first = _parallelProcessor.StartProcess((_, _) => StepsProcess("A", 3));
-            Process second = _parallelProcessor.StartProcess((_, _) => StepsProcess("B", 3));
+            IProcessHandler first = _parallelProcessorWrapper.StartProcess(() => StepsProcess("A", 3));
+            IProcessHandler second = _parallelProcessorWrapper.StartProcess(() => StepsProcess("B", 3));
 
-            _parallelProcessor.RequestCancelProcess(first);
+            first.RequestCancel();
             _parallelProcessor.Update();
             _parallelProcessor.Update();
 

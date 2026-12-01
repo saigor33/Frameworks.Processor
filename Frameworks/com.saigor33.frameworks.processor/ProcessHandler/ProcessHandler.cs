@@ -17,7 +17,7 @@ namespace Frameworks.Processor
             _process = process;
         }
 
-        public void RequestCancel()
+        void IProcessHandler.RequestCancel()
         {
             _processor.RequestCancelProcess(_process);
         }

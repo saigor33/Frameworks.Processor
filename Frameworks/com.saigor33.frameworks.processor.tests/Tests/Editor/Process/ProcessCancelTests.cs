@@ -8,15 +8,15 @@ namespace Frameworks.Processor.Tests
     public class ProcessCancelTests
     {
         RecordingExceptionLogger _logger;
-        ProcessFactory _processFactory;
         SerialProcessor _serialProcessor;
+        SerialProcessorWrapper _serialProcessorWrapper;
 
         [SetUp]
         public void SetUp()
         {
             _logger = new RecordingExceptionLogger();
-            _processFactory = new ProcessFactory(_logger);
-            _serialProcessor = new SerialProcessor(_processFactory);
+            _serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(_serialProcessor);
         }
 
         [Test]
@@ -25,20 +25,20 @@ namespace Frameworks.Processor.Tests
             bool blockerFinallyCalled = false;
             bool secondBodyCalled = false;
 
-            Process blocker = _serialProcessor.StartProcess(
-                (_, _) => BlockerProcess(() => blockerFinallyCalled = true)
+            IProcessHandler blocker = _serialProcessorWrapper.StartProcess(
+                () => BlockerProcess(() => blockerFinallyCalled = true)
             );
-            Process second = _serialProcessor.StartProcess(
-                (_, _) => SecondProcess(() => secondBodyCalled = true)
+            IProcessHandler second = _serialProcessorWrapper.StartProcess(
+                () => SecondProcess(() => secondBodyCalled = true)
             );
 
-            _serialProcessor.RequestCancelProcess(second);
+            second.RequestCancel();
 
             Assert.That(second.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(secondBodyCalled, Is.False);
             Assert.That(blocker.state, Is.EqualTo(ProcessState.WaitNextMove));
 
-            _serialProcessor.RequestCancelProcess(blocker);
+            blocker.RequestCancel();
             _serialProcessor.Update();
 
             Assert.That(blockerFinallyCalled, Is.True);
@@ -49,11 +49,11 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void SelfCancelDuringMoveRunsFinally()
         {
-            Process process = null;
+            IProcessHandler process = null;
             bool finallyCalled = false;
 
-            process = _serialProcessor.StartProcess((_, _) =>
-                SelfCancelProcess(_serialProcessor, () => process, () => finallyCalled = true)
+            process = _serialProcessorWrapper.StartProcess(
+                () => SelfCancelProcess(() => process, () => finallyCalled = true)
             );
 
             _serialProcessor.Update();
@@ -75,17 +75,17 @@ namespace Frameworks.Processor.Tests
             bool firstFinallyCalled = false;
             bool secondStarted = false;
 
-            Process first = _serialProcessor.StartProcess(
-                (_, _) => BlockerProcess(() => firstFinallyCalled = true)
+            IProcessHandler first = _serialProcessorWrapper.StartProcess(
+                () => BlockerProcess(() => firstFinallyCalled = true)
             );
-            Process second = _serialProcessor.StartProcess(
-                (_, _) => SecondProcess(() => secondStarted = true)
+            IProcessHandler second = _serialProcessorWrapper.StartProcess(
+                () => SecondProcess(() => secondStarted = true)
             );
 
             Assert.That(second.state, Is.EqualTo(ProcessState.WaitNextMove));
             Assert.That(secondStarted, Is.False);
 
-            _serialProcessor.RequestCancelProcess(first);
+            first.RequestCancel();
             _serialProcessor.Update();
 
             Assert.That(firstFinallyCalled, Is.True);
@@ -113,13 +113,11 @@ namespace Frameworks.Processor.Tests
             yield return null;
         }
 
-        IEnumerator SelfCancelProcess(SerialProcessor processor,
-            Func<Process> getProcess,
-            Action onFinally)
+        IEnumerator SelfCancelProcess(Func<IProcessHandler> getHandler, Action onFinally)
         {
             yield return null;
 
-            processor.RequestCancelProcess(getProcess());
+            getHandler().RequestCancel();
 
             try
             {

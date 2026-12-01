@@ -7,51 +7,57 @@ namespace Frameworks.Processor.Tests
     [TestFixture]
     public class RequestCancelTests
     {
+        RecordingExceptionLogger _logger;
+        SerialProcessorWrapper _serialProcessorWrapper;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logger = new RecordingExceptionLogger();
+            var serialProcessor = new SerialProcessor(new ProcessFactory(_logger));
+            _serialProcessorWrapper = new SerialProcessorWrapper(serialProcessor);
+        }
+
         [Test]
         public void CancelFinishedFailedProcessKeepsFailure()
         {
-            var logger = new RecordingExceptionLogger();
             var expectedException = new InvalidOperationException("test exception");
-            Process process = ProcessTestFactory.CreateProcess(
-                ThrowingProcess(expectedException),
-                logger
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                () => ThrowingProcess(expectedException)
             );
 
-            process.Move();
-            ProcessState state = process.RequestCancel();
+            handler.RequestCancel();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.True);
-            Assert.That(process.exception, Is.SameAs(expectedException));
-            Assert.That(logger.Exceptions, Has.Count.EqualTo(1));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.True);
+            Assert.That(handler.exception, Is.SameAs(expectedException));
+            Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
         }
 
         [Test]
         public void CancelFinishedSuccessfulProcessIsNoOp()
         {
-            Process process = ProcessTestFactory.CreateProcess(OnlyBreakProcess());
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
 
-            process.Move();
-            ProcessState state = process.RequestCancel();
+            handler.RequestCancel();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.isFailed, Is.False);
         }
 
         [Test]
         public void CancelWaitingProcessRunsFinally()
         {
             bool finallyCalled = false;
-            Process process = ProcessTestFactory.CreateProcess(
-                WaitingProcess(() => finallyCalled = true)
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                () => WaitingProcess(() => finallyCalled = true)
             );
 
-            process.Move();
-            ProcessState state = process.RequestCancel();
+            handler.RequestCancel();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(finallyCalled, Is.True);
-            Assert.That(process.isFailed, Is.False);
+            Assert.That(handler.isFailed, Is.False);
         }
 
         IEnumerator OnlyBreakProcess()

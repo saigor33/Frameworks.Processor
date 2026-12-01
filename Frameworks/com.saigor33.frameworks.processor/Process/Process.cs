@@ -2,7 +2,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
-using UnityEngine;
 
 namespace Frameworks.Processor
 {
@@ -65,7 +64,7 @@ namespace Frameworks.Processor
 
                 if (resultException != null)
                 {
-                    ReportException(resultException);
+                    DispatchException(resultException);
                 }
 
                 return;
@@ -86,7 +85,7 @@ namespace Frameworks.Processor
             }
         }
 
-        public ProcessState RequestCancel()
+        internal ProcessState RequestCancel()
         {
             if (state == ProcessState.Finished || state == ProcessState.Finishing)
             {
@@ -150,7 +149,6 @@ namespace Frameworks.Processor
 
             if (exception is ProcessAborter.ProcessAbortException)
             {
-                Debug.LogWarning($"#{Time.frameCount}: Process aborted");
                 return disposeEnumeratorsException;
             }
 
@@ -177,7 +175,7 @@ namespace Frameworks.Processor
 
             if (!isHandleDisposeEnumeratorsSuccess)
             {
-                ReportException(disposeEnumeratorsException);
+                DispatchException(disposeEnumeratorsException);
             }
         }
 
@@ -209,27 +207,39 @@ namespace Frameworks.Processor
             return isDisposeSuccess;
         }
 
-        void ReportException(Exception exception)
+        void DispatchException(Exception exception)
         {
             if (_onException == null)
             {
-                _defaultExceptionLogger.Log(exception);
+                WriteToDefaultLogger(exception);
             }
             else
             {
                 try
                 {
-                    _onException?.Invoke(exception);
+                    _onException.Invoke(exception);
                 }
                 catch (Exception externalException)
                 {
-                    _defaultExceptionLogger.Log(
+                    WriteToDefaultLogger(
                         new ExternalErrorHandlingException(
                             exception,
                             externalException
                         )
                     );
                 }
+            }
+        }
+
+        void WriteToDefaultLogger(Exception exception)
+        {
+            try
+            {
+                _defaultExceptionLogger.Log(exception);
+            }
+            catch
+            {
+                // Last line of defense: logging must never break process state or the scheduler.
             }
         }
 

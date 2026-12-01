@@ -1,9 +1,6 @@
 using System;
 using System.Collections;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Frameworks.Processor.Tests
 {
@@ -13,8 +10,6 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CleanAbortRunsFinallyAndIsNotFailure()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("Process aborted"));
-
             var logger = new RecordingExceptionLogger();
             var aborter = new ProcessAborter();
             bool finallyCalled = false;
@@ -38,8 +33,6 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void NestedAbortRunsOuterFinallyAndIsNotFailure()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("Process aborted"));
-
             var logger = new RecordingExceptionLogger();
             var aborter = new ProcessAborter();
             bool outerFinallyCalled = false;
@@ -62,8 +55,6 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void AbortReportsExceptionFromFinally()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("Process aborted"));
-
             var logger = new RecordingExceptionLogger();
             var aborter = new ProcessAborter();
             Process process = new Process(

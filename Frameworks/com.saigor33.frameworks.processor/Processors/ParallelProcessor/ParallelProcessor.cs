@@ -59,7 +59,7 @@ namespace Frameworks.Processor
             }
         }
 
-        public override void RequestCancelProcess(Process process)
+        internal override void RequestCancelProcess(Process process)
         {
             ProcessState processStateAfterStopRequest = process.RequestCancel();
             if (processStateAfterStopRequest == ProcessState.Finished)

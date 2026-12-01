@@ -55,17 +55,15 @@ namespace Frameworks.Processor.Tests
         {
             var logger = new RecordingExceptionLogger();
             var order = new List<string>();
-            Process process = ProcessTestFactory.CreateProcess(
-                RootWithFinallyChain(order),
-                logger
-            );
+            var serialProcessor = new SerialProcessor(new ProcessFactory(logger));
+            var wrapper = new SerialProcessorWrapper(serialProcessor);
 
-            process.Move();
-            ProcessState state = process.RequestCancel();
+            IProcessHandler handler = wrapper.StartProcess(() => RootWithFinallyChain(order));
+            handler.RequestCancel();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(order, Is.EqualTo(new[] { "3:finally", "2:finally", "1:finally" }));
-            Assert.That(process.isFailed, Is.False);
+            Assert.That(handler.isFailed, Is.False);
             Assert.That(logger.Exceptions, Is.Empty);
         }
 

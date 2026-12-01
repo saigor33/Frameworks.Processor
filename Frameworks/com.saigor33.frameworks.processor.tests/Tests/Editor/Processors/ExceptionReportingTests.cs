@@ -1,9 +1,6 @@
 using System;
 using System.Collections;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Frameworks.Processor.Tests
 {
@@ -86,8 +83,6 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CleanAbortDoesNotCallOnException()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("Process aborted"));
-
             var aborter = new ProcessAborter();
             bool onExceptionCalled = false;
             Process process = new Process(

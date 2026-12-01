@@ -1,9 +1,6 @@
 using System;
 using System.Collections;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
-using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Frameworks.Processor.Tests
 {
@@ -14,66 +11,31 @@ namespace Frameworks.Processor.Tests
         public void FinallySeesFinishingAndReentrantCancelIsNoOp()
         {
             var logger = new RecordingExceptionLogger();
-            Process process = null;
+            var serialProcessor = new SerialProcessor(new ProcessFactory(logger));
+            var wrapper = new SerialProcessorWrapper(serialProcessor);
+
+            IProcessHandler handler = null;
             ProcessState stateInFinally = default;
             ProcessState reentrantCancelState = default;
             int finallyCount = 0;
 
-            process = ProcessTestFactory.CreateProcess(
-                ProcessWithFinally(() =>
+            handler = wrapper.StartProcess(
+                () => ProcessWithFinally(() =>
                 {
-                    stateInFinally = process.state;
-                    reentrantCancelState = process.RequestCancel();
+                    stateInFinally = handler.state;
+                    handler.RequestCancel();
+                    reentrantCancelState = handler.state;
                     finallyCount++;
-                }),
-                logger
+                })
             );
 
-            process.Move();
-            ProcessState state = process.RequestCancel();
+            handler.RequestCancel();
 
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
+            Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(stateInFinally, Is.EqualTo(ProcessState.Finishing));
             Assert.That(reentrantCancelState, Is.EqualTo(ProcessState.Finishing));
             Assert.That(finallyCount, Is.EqualTo(1));
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
-            Assert.That(logger.Exceptions, Is.Empty);
-        }
-
-        [Test]
-        public void MoveWhileFinishingThrowsAndCancellationCompletes()
-        {
-            var logger = new RecordingExceptionLogger();
-            Process process = null;
-            ProcessState stateInFinally = default;
-            Exception moveException = null;
-
-            process = ProcessTestFactory.CreateProcess(
-                ProcessWithFinally(() =>
-                {
-                    stateInFinally = process.state;
-                    try
-                    {
-                        process.Move();
-                    }
-                    catch (Exception exception)
-                    {
-                        moveException = exception;
-                    }
-                }),
-                logger
-            );
-
-            process.Move();
-            ProcessState state = process.RequestCancel();
-
-            Assert.That(state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(stateInFinally, Is.EqualTo(ProcessState.Finishing));
-            Assert.That(moveException, Is.Not.Null);
-            Assert.That(moveException.Message, Does.Contain("process is finishing"));
-            Assert.That(process.state, Is.EqualTo(ProcessState.Finished));
-            Assert.That(process.isFailed, Is.False);
+            Assert.That(handler.isFailed, Is.False);
             Assert.That(logger.Exceptions, Is.Empty);
         }
 
@@ -106,8 +68,6 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void AbortFinallySeesFinishing()
         {
-            LogAssert.Expect(LogType.Warning, new Regex("Process aborted"));
-
             var logger = new RecordingExceptionLogger();
             var aborter = new ProcessAborter();
             Process process = null;
