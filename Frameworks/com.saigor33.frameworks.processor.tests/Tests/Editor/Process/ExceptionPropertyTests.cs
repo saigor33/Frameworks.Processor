@@ -64,7 +64,12 @@ namespace Frameworks.Processor.Tests
 
         IEnumerator ThrowingProcess(Exception exception)
         {
-            throw exception;
+            if (exception != null)
+            {
+                throw exception;
+            }
+
+            yield break;
         }
     }
 }

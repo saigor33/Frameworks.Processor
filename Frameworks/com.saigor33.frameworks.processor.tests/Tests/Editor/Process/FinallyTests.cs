@@ -247,7 +247,12 @@ namespace Frameworks.Processor.Tests
 
         IEnumerator ThrowingInner(Exception exception)
         {
-            throw exception;
+            if (exception != null)
+            {
+                throw exception;
+            }
+
+            yield break;
         }
 
         IEnumerator RootWithMultipleThrowingFinally(Exception exception)
