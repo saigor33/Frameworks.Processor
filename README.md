@@ -175,13 +175,13 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 }
 ```
 
-`StartProcess` сразу выполняет первый шаг процесса. Дальше процесс продвигается только вызовами `Update()` у соответствующего драйвера.
+`StartProcess` выполняет первый шаг процесса (у `SerialProcessor` — только если очередь была пуста). Дальше процесс продвигается только вызовами `Update()` у соответствующего драйвера. Во все перегрузки `StartProcess` можно передать `Action<Exception> onException`, чтобы обработать ошибку без `IDefaultExceptionLogger`.
 
 ## Основные типы
 
 | Тип | Назначение |
 |---|---|
-| `Process` | Один процесс: стек `IEnumerator`, `Move()`, `state`, `isFailed`, `exception`; отмена — через `IProcessHandler`. |
+| `Process` | Внутренний тип одного процесса: стек `IEnumerator`, `Move()`, `state`, `isFailed`, `exception`. |
 | `ProcessState` | `WaitNextMove`, `Moving`, `Finishing`, `Finished`. `Finishing` — идёт dispose энумераторов. |
 | `IProcessHandler` | Публичный handle: состояние, ошибка, `RequestCancel()`. |
 | `IProcessAborter` | `ThrowAbortException()` — кооперативная остановка без статуса ошибки. |
@@ -190,7 +190,7 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 | `ParallelProcessor` | Список активных процессов, по одному шагу на `Update`; отмена через `IProcessHandler`. |
 | `SerialProcessorWrapper` / `ParallelProcessorWrapper` | Публичная обёртка процессора: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
 | `UpdateProcessorDriver<TProcessor>` | Вызывает `Update()` у зарегистрированных процессоров. |
-| `ProcessFactory` | Создаёт `Process` с aborter и cancellation token. |
+| `ProcessFactory` | Внутренняя фабрика процессов: создаёт `Process` с aborter, cancellation token и `onException`. |
 | `ProcessorsFactory` | Создаёт и регистрирует serial/parallel процессоры. |
 | `IDefaultExceptionLogger` | Логгер ошибок процесса по умолчанию. |
 
@@ -201,14 +201,14 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 | Порядок | строго по очереди | все активные процессы одновременно |
 | Шаг за `Update` | только первый процесс | по одному `Move()` каждому процессу |
 | Старт следующего | в том же `Update`, где завершился предыдущий | не зависит от других |
-| `StartProcess` | сразу делает первый шаг | сразу делает первый шаг |
+| `StartProcess` | первый шаг сразу, если очередь пуста | сразу делает первый шаг |
 | Типичное применение | последовательности, диалоги, загрузка | фоновые анимации, AI, таймеры |
 
 Оба процессора работают в главном потоке. `ParallelProcessor` — это кооперативное чередование, а не многопоточность: если один шаг процесса долгий, остальные ждут.
 
 ## try/catch/finally
 
-`Process.Move()` является границей обработки исключений:
+`Move()` процесса (внутренний тип `Process`) является границей обработки исключений:
 
 1. Исключение из любого вложенного энумератора ловится в `Move()`, а не уходит в `Update` Unity.
 2. Перед отчётом об ошибке все активные энумераторы диспозятся от внутреннего к внешнему. Это выполняет `finally` и `using`.
@@ -243,9 +243,9 @@ IEnumerator Inner()
 После завершения процесса:
 
 ```csharp
-if (process.state == ProcessState.Finished && process.isFailed)
+if (handler.state == ProcessState.Finished && handler.isFailed)
 {
-    Debug.LogException(process.exception);
+    Debug.LogException(handler.exception);
 }
 ```
 
@@ -302,12 +302,12 @@ parallel.Deinitialize();
 | | Unity coroutine | Frameworks.Processor |
 |---|---|---|
 | Драйвер | планировщик Unity | `UpdateProcessorDriver.Update()` вручную |
-| Единица выполнения | корутина `MonoBehaviour` | `Process` на `SerialProcessor`/`ParallelProcessor` |
+| Единица выполнения | корутина `MonoBehaviour` | процесс на `SerialProcessor`/`ParallelProcessor` |
 | Старт | `StartCoroutine` | `processor.StartProcess()`; первый шаг сразу |
 | Ожидание | `null`, `WaitForSeconds`, `WaitForFixedUpdate`, `AsyncOperation`, `CustomYieldInstruction` | только `null` (следующий `Move`) и вложенный `IEnumerator` |
 | `IEnumerable` | не используется | запрещён с `UnsupportedIEnumerableYieldReturnTypeException` |
 | Планирование | кадры, время, `Time.timeScale` | один `Move` за `Update`; serial — очередь, parallel — чередование |
-| Исключения | Unity логирует и останавливает корутину; снаружи не поймать | ловятся на границе `Process`, сохраняются в `exception`, логируются или передаются в `onException` |
+| Исключения | Unity логирует и останавливает корутину; снаружи не поймать | ловятся на границе процесса, сохраняются в `exception`, логируются или передаются в `onException` |
 | Стек ошибки | только stack trace исключения | плюс стек активных энумераторов |
 | `finally` при остановке | не гарантируется (`StopCoroutine` может не диспозить итератор) | гарантируется через `Dispose` |
 | Ошибки в `finally` | обычно теряются в логе Unity | агрегируются с исходной ошибкой |
@@ -325,8 +325,8 @@ parallel.Deinitialize();
 - Долгий шаг процесса блокирует остальные процессы и `Update`.
 - Нельзя использовать `yield return` внутри `catch`.
 - `yield return` объекта, реализующего `IEnumerable`, запрещён; вкладывайте только `IEnumerator`-методы.
-- `Process` не является `IDisposable`; жизненным циклом управляет процессор.
-- `Process.exception` доступен только после `Finished`; до этого свойства `isFailed` и `exception` бросают исключение.
+- Пользователь работает только с `IProcessHandler`; жизненным циклом процесса управляет процессор.
+- Через `IProcessHandler` свойства `isFailed` и `exception` доступны только после `Finished`; до этого они бросают исключение.
 
 ## Тесты
 

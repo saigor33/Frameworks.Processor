@@ -15,16 +15,18 @@ The package does not use Unity coroutines, `Coroutine`, `YieldInstruction`, or `
 
 | Type | Role |
 |---|---|
-| `Process` | Owns a stack of enumerators, catches errors, stores the result, exposes `state`, `isFailed`, `exception`, `Move()`. |
+| `Process` | Internal type. Owns a stack of enumerators, catches errors, stores the result, exposes `state`, `isFailed`, `exception`, `Move()`. |
 | `ProcessState` | `WaitNextMove`, `Moving`, `Finishing`, `Finished`. |
-| `BaseProcessor` | Processor contract: `StartProcess`, `Update`, internal `RequestCancelProcess(Process)`. |
+| `BaseProcessor` | Processor contract: internal `StartProcess` (with optional `onException`), `Update`, internal `RequestCancelProcess(Process)`. |
 | `ProcessFactory` | Creates a `Process` with a fresh `ProcessAborter` and `CancellationToken`. |
 | `SerialProcessor` | FIFO queue; only the first process is moved. |
 | `ParallelProcessor` | Linked list of active processes; each is moved once per update. |
-| `BaseProcessorWrapper<T>` | Public lifecycle wrapper: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
+| `BaseProcessorWrapper<T>` | Public lifecycle wrapper: `StartProcess` (with optional `onException`), `Deinitialize`, `isDeinitialized`. |
 | `ProcessorsFactory` | Creates wrappers and registers them in update drivers. |
 | `UpdateProcessorDriver<T>` | Calls `Update()` on registered wrappers in registration order. |
 | `IProcessHandler` | Public handle returned by wrappers: state, failure info, `RequestCancel()`. |
+
+Every `StartProcess` overload accepts an optional `Action<Exception> onException`. When it is provided, process failures go there instead of `IDefaultExceptionLogger`; if it throws, `ExternalErrorHandlingException` is passed to the logger.
 
 ## Enumeration model
 
@@ -128,5 +130,5 @@ The main difference is control: the package exposes each step and each result, s
 - One process step cannot be preempted.
 - No `yield` in `catch`.
 - Only `null` and `IEnumerator` are accepted from `yield return`.
-- A process is not `IDisposable`; the owning processor controls its lifetime.
+- A process is not `IDisposable`; the owning processor controls its lifetime, and consumers use `IProcessHandler`.
 - `isFailed` and `exception` throw until the process reaches `Finished`.
