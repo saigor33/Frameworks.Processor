@@ -12,13 +12,21 @@ namespace Frameworks.Processor
             _defaultExceptionLogger = defaultExceptionLogger;
         }
 
-        public Process CreateProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        internal Process CreateProcess(
+            Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
             var processAborter = new ProcessAborter();
             var cancellationToken = new CancellationToken();
 
             IEnumerator enumerator = enumeratorFunc(processAborter, cancellationToken);
-            var process = new Process(_defaultExceptionLogger, processAborter, cancellationToken, enumerator);
+            var process = new Process(
+                _defaultExceptionLogger,
+                processAborter,
+                cancellationToken,
+                enumerator,
+                onException
+            );
             return process;
         }
     }

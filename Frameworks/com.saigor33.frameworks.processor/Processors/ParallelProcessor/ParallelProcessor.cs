@@ -14,9 +14,11 @@ namespace Frameworks.Processor
             _processFactory = processFactory;
         }
 
-        public override Process StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        internal override Process StartProcess(
+            Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
-            Process process = _processFactory.CreateProcess(enumeratorFunc);
+            Process process = _processFactory.CreateProcess(enumeratorFunc, onException);
             process.Move();
 
             if (process.state != ProcessState.Finished)

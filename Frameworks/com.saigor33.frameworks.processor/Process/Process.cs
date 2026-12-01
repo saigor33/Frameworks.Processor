@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Frameworks.Processor
 {
-    public class Process // todo: use internal modifier
+    internal class Process
     {
         public ProcessState state { get; private set; } = ProcessState.WaitNextMove;
 

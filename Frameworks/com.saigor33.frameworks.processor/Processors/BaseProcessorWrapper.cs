@@ -14,26 +14,40 @@ namespace Frameworks.Processor
             _processor = processor;
         }
 
-        public IProcessHandler StartProcess(Func<IEnumerator> enumeratorFunc)
+        public IProcessHandler StartProcess(
+            Func<IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
-            return StartProcess((_, _) => Execute(enumeratorFunc));
+            return StartProcess((_, _) => Execute(enumeratorFunc), onException);
         }
 
-        public IProcessHandler StartProcess(Func<IProcessAborter, IEnumerator> enumeratorFunc)
+        public IProcessHandler StartProcess(
+            Func<IProcessAborter, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
-            return StartProcess((processAborter, _) => Execute(() => enumeratorFunc(processAborter)));
+            return StartProcess(
+                (processAborter, _) => Execute(() => enumeratorFunc(processAborter)),
+                onException
+            );
         }
 
-        public IProcessHandler StartProcess(Func<ICancellationToken, IEnumerator> enumeratorFunc)
+        public IProcessHandler StartProcess(
+            Func<ICancellationToken, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
-            return StartProcess((_, cancellationToken) => Execute(() => enumeratorFunc(cancellationToken)));
+            return StartProcess(
+                (_, cancellationToken) => Execute(() => enumeratorFunc(cancellationToken)),
+                onException
+            );
         }
 
-        public IProcessHandler StartProcess(Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc)
+        public IProcessHandler StartProcess(
+            Func<IProcessAborter, ICancellationToken, IEnumerator> enumeratorFunc,
+            Action<Exception> onException = null)
         {
             ValidateDeinitialize();
 
-            Process process = _processor.StartProcess(enumeratorFunc);
+            Process process = _processor.StartProcess(enumeratorFunc, onException);
             return new ProcessHandler<TProcessor>(_processor, process);
         }
 
