@@ -2,7 +2,6 @@
 using System.Collections;
 using System.Text;
 using Frameworks.Processor;
-using UnityEngine;
 
 namespace Client.Frameworks.Processor.Demo
 {
@@ -34,7 +33,7 @@ namespace Client.Frameworks.Processor.Demo
         void LogException(Exception exception)
         {
             var stringBuilder = new StringBuilder();
-            stringBuilder.AppendLine($"#{Time.frameCount}: Process exception.");
+            stringBuilder.AppendLine("Process exception.");
             stringBuilder.AppendLine($"\tType={exception.GetType()}");
             stringBuilder.AppendLine($"\tMessage={exception.Message},");
             stringBuilder.AppendLine($"\tStackTrace=\n\t\t{exception.StackTrace},");
@@ -50,7 +49,7 @@ namespace Client.Frameworks.Processor.Demo
 
             stringBuilder.AppendLine($"\t\t]");
 
-            Debug.LogError(stringBuilder);
+            DemoLog.LogError(stringBuilder.ToString());
         }
     }
 }
