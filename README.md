@@ -366,74 +366,94 @@ parallel.Deinitialize();
 3. В левом верхнем углу появится OnGUI-панель:
    - переключатель режима `Processor` / `Unity coroutine`;
    - кнопки `Serial`, `Parallel`, `Exception`, `Abort`, `Cancel`;
-   - кнопки `Frames: no skip`, `Frames: skip`.
+   - кнопка `Frames`.
 4. В режиме `Processor` сценарии продвигаются в `DemoRunner.Update()`: один `Move` за кадр. В режиме `Unity coroutine` те же энумераторы запускаются через `StartCoroutine`.
 5. Все сообщения Demo пишутся в формате `Frame #{Time.frameCount}:{message}`.
 
-Контекстные меню компонента `DemoRunner` (`Run Serial Scenario`, `Run Parallel Scenario`, ...) тоже доступны. В Edit mode они автоматически прокручивают processor-сценарии на 20 шагов; frame-пример и coroutine-режим требуют Play mode.
+Контекстные меню компонента `DemoContextMenu` (`Run Serial Scenario`, `Run Parallel Scenario`, ...) тоже доступны. В Edit mode они автоматически прокручивают processor-сценарии на 20 шагов; frame-пример и coroutine-режим требуют Play mode.
 
 ### Разница кадров: Processor vs Unity coroutine
 
 Пример использует три энумератора:
 
 ```csharp
-IEnumerator RootEnumerator(bool skipFrame)
+IEnumerator RootEnumerator()
 {
-    DemoLog.Log($"[Frames] Root: before nested (skipFrame={skipFrame})");
-    yield return NestedEnumerator(skipFrame);
-    DemoLog.Log("[Frames] Root: after nested");
+    DemoLog.Log("Root: before nested");
+    yield return NestedEnumerator();
+    DemoLog.Log("Root: after nested");
 }
 
-IEnumerator NestedEnumerator(bool skipFrame)
+IEnumerator NestedEnumerator()
 {
-    DemoLog.Log("[Frames] Nested: before leaf");
+    DemoLog.Log("Nested: before calls");
+
+    DemoLog.Log("Nested: call LeafEnumerator");
     yield return LeafEnumerator();
-    DemoLog.Log("[Frames] Nested: after leaf");
+    DemoLog.Log("Nested: after LeafEnumerator");
 
-    if (skipFrame)
-    {
-        DemoLog.Log("[Frames] Nested: before yield return null");
-        yield return null;
-        DemoLog.Log("[Frames] Nested: after yield return null");
-    }
+    DemoLog.Log("Nested: call NullEnumerator");
+    yield return NullEnumerator();
+    DemoLog.Log("Nested: after NullEnumerator");
 
-    DemoLog.Log("[Frames] Nested: exit");
+    DemoLog.Log("Nested: call ConditionalEnumerator(false)");
+    yield return ConditionalEnumerator(skipFrame: false);
+    DemoLog.Log("Nested: after ConditionalEnumerator(false)");
+
+    DemoLog.Log("Nested: call ConditionalEnumerator(true)");
+    yield return ConditionalEnumerator(skipFrame: true);
+    DemoLog.Log("Nested: after ConditionalEnumerator(true)");
+
+    DemoLog.Log("Nested: exit");
 }
 
 IEnumerator LeafEnumerator()
 {
-    DemoLog.Log("[Frames] Leaf: yield break");
+    DemoLog.Log("Leaf: before yield break");
     yield break;
+}
+
+IEnumerator NullEnumerator()
+{
+    DemoLog.Log("Null: before yield return null");
+    yield return null;
+    DemoLog.Log("Null: after yield return null");
+}
+
+IEnumerator ConditionalEnumerator(bool skipFrame)
+{
+    if (skipFrame)
+    {
+        DemoLog.Log("Conditional: before yield return null");
+        yield return null;
+        DemoLog.Log("Conditional: after yield return null");
+    }
 }
 ```
 
-Запуск с `skipFrame = false`:
-
-| Processor | Unity coroutine |
-|---|---|
-| `Frame #1:[Frames] Root: before nested (skipFrame=False)` | `Frame #1:[Frames] Root: before nested (skipFrame=False)` |
-| `Frame #1:[Frames] Nested: before leaf` | `Frame #1:[Frames] Nested: before leaf` |
-| `Frame #1:[Frames] Leaf: yield break` | `Frame #1:[Frames] Leaf: yield break` |
-| `Frame #1:[Frames] Nested: after leaf` | `Frame #2:[Frames] Nested: after leaf` |
-| `Frame #1:[Frames] Nested: exit` | `Frame #2:[Frames] Nested: exit` |
-| `Frame #1:[Frames] Root: after nested` | `Frame #2:[Frames] Root: after nested` |
-
-Запуск с `skipFrame = true`:
-
-| Processor | Unity coroutine |
-|---|---|
-| `Frame #1:[Frames] Root: before nested (skipFrame=True)` | `Frame #1:[Frames] Root: before nested (skipFrame=True)` |
-| `Frame #1:[Frames] Nested: before leaf` | `Frame #1:[Frames] Nested: before leaf` |
-| `Frame #1:[Frames] Leaf: yield break` | `Frame #1:[Frames] Leaf: yield break` |
-| `Frame #1:[Frames] Nested: after leaf` | `Frame #2:[Frames] Nested: after leaf` |
-| `Frame #1:[Frames] Nested: before yield return null` | `Frame #2:[Frames] Nested: before yield return null` |
-| `Frame #2:[Frames] Nested: after yield return null` | `Frame #3:[Frames] Nested: after yield return null` |
-| `Frame #2:[Frames] Nested: exit` | `Frame #3:[Frames] Nested: exit` |
-| `Frame #2:[Frames] Root: after nested` | `Frame #3:[Frames] Root: after nested` |
+| Processor | Unity coroutine | State name |
+|---|---|---|
+| `Frame #1` | `Frame #1` | `Root: before nested` |
+| `Frame #1` | `Frame #1` | `Nested: before calls` |
+| `Frame #1` | `Frame #1` | `Nested: call LeafEnumerator` |
+| `Frame #1` | `Frame #1` | `Leaf: before yield break` |
+| `Frame #1` | `Frame #2` | `Nested: after LeafEnumerator` |
+| `Frame #1` | `Frame #2` | `Nested: call NullEnumerator` |
+| `Frame #1` | `Frame #2` | `Null: before yield return null` |
+| `Frame #2` | `Frame #3` | `Null: after yield return null` |
+| `Frame #2` | `Frame #3` | `Nested: after NullEnumerator` |
+| `Frame #2` | `Frame #3` | `Nested: call ConditionalEnumerator(false)` |
+| `Frame #2` | `Frame #4` | `Nested: after ConditionalEnumerator(false)` |
+| `Frame #2` | `Frame #4` | `Nested: call ConditionalEnumerator(true)` |
+| `Frame #2` | `Frame #4` | `Conditional: before yield return null` |
+| `Frame #3` | `Frame #5` | `Conditional: after yield return null` |
+| `Frame #3` | `Frame #5` | `Nested: after ConditionalEnumerator(true)` |
+| `Frame #3` | `Frame #5` | `Nested: exit` |
+| `Frame #3` | `Frame #5` | `Root: after nested` |
 
 Номера кадров приведены относительно запуска сценария.
 
-В processor-режиме вложенный `IEnumerator` продвигается в том же `Move`, поэтому цепочка `Root → Nested → Leaf` при `skipFrame = false` завершается за один кадр. Unity coroutine переходит на следующий кадр на `yield return <IEnumerator>` даже для `LeafEnumerator`, который сразу делает `yield break`. При `skipFrame = true` явный `yield return null` добавляет ещё один кадр: processor тратит два кадра, Unity — три.
+В processor-режиме вложенный `IEnumerator` продвигается в том же `Move`: `LeafEnumerator` (`yield break`) и `ConditionalEnumerator(false)` не стоят кадра. Unity coroutine переходит на следующий кадр на каждом `yield return <IEnumerator>`, даже если вложенный энумератор завершается сразу. Явный `yield return null` в `ConditionalEnumerator(true)` добавляет кадр в обоих режимах, поэтому итоговый разрыв — 3 кадра у processor против 5 у Unity.
 
 ## Разработка
 
