@@ -1,27 +1,9 @@
-using System;
 using System.Collections;
 using Frameworks.Processor;
 using UnityEngine;
 
 namespace Client.Frameworks.Processor.Demo
 {
-    public enum DemoExecutionMode
-    {
-        Processor,
-        UnityCoroutine
-    }
-
-    public enum DemoScenario
-    {
-        Serial,
-        Parallel,
-        Exception,
-        Abort,
-        Cancel,
-        FrameNoSkip,
-        FrameSkip
-    }
-
     public class DemoRunner : MonoBehaviour
     {
         UpdateProcessorDriver<SerialProcessor> _serialProcessorDriver;
@@ -90,73 +72,31 @@ namespace Client.Frameworks.Processor.Demo
             }
         }
 
-        [ContextMenu("Run Serial Scenario")]
-        public void RunSerialScenario()
-        {
-            RunScenario(DemoScenario.Serial);
-        }
-
-        [ContextMenu("Run Parallel Scenario")]
-        public void RunParallelScenario()
-        {
-            RunScenario(DemoScenario.Parallel);
-        }
-
-        [ContextMenu("Run Exception Scenario")]
-        public void RunExceptionScenario()
-        {
-            RunScenario(DemoScenario.Exception);
-        }
-
-        [ContextMenu("Run Abort Scenario")]
-        public void RunAbortScenario()
-        {
-            RunScenario(DemoScenario.Abort);
-        }
-
-        [ContextMenu("Run Cancel Scenario")]
-        public void RunCancelScenario()
-        {
-            RunScenario(DemoScenario.Cancel);
-        }
-
-        [ContextMenu("Run Frame Example (no skip)")]
-        public void RunFrameExampleNoSkip()
-        {
-            RunScenario(DemoScenario.FrameNoSkip);
-        }
-
-        [ContextMenu("Run Frame Example (skip)")]
-        public void RunFrameExampleSkip()
-        {
-            RunScenario(DemoScenario.FrameSkip);
-        }
-
         void RunProcessorScenario(DemoScenario scenario)
         {
             switch (scenario)
             {
                 case DemoScenario.Serial:
-                    _serialProcessor.StartProcess(() => SerialProcess("A"));
-                    _serialProcessor.StartProcess(() => SerialProcess("B"));
-                    _serialProcessor.StartProcess(() => SerialProcess("C"));
+                    _serialProcessor.StartProcess(() => DemoScenarios.Serial("A"));
+                    _serialProcessor.StartProcess(() => DemoScenarios.Serial("B"));
+                    _serialProcessor.StartProcess(() => DemoScenarios.Serial("C"));
                     TickIfNotPlaying();
                     break;
 
                 case DemoScenario.Parallel:
-                    _parallelProcessor.StartProcess(() => ParallelProcess("A"));
-                    _parallelProcessor.StartProcess(() => ParallelProcess("B"));
-                    _parallelProcessor.StartProcess(() => ParallelProcess("C"));
+                    _parallelProcessor.StartProcess(() => DemoScenarios.Parallel("A"));
+                    _parallelProcessor.StartProcess(() => DemoScenarios.Parallel("B"));
+                    _parallelProcessor.StartProcess(() => DemoScenarios.Parallel("C"));
                     TickIfNotPlaying();
                     break;
 
                 case DemoScenario.Exception:
-                    _serialProcessor.StartProcess(() => ExceptionRootProcess());
+                    _serialProcessor.StartProcess(() => DemoScenarios.ExceptionRoot());
                     TickIfNotPlaying();
                     break;
 
                 case DemoScenario.Abort:
-                    _serialProcessor.StartProcess((aborter, _) => AbortProcess(aborter));
+                    _serialProcessor.StartProcess((aborter, _) => DemoScenarios.Abort(aborter));
                     TickIfNotPlaying();
                     break;
 
@@ -164,22 +104,18 @@ namespace Client.Frameworks.Processor.Demo
                 {
                     IProcessHandler handler = null;
                     handler = _serialProcessor.StartProcess(
-                        () => CancelProcess(() => handler.RequestCancel())
+                        () => DemoScenarios.Cancel(() => handler.RequestCancel())
                     );
                     TickIfNotPlaying();
                     break;
                 }
 
-                case DemoScenario.FrameNoSkip:
-                    StartFrameExampleViaProcessor(skipFrame: false);
-                    break;
-
-                case DemoScenario.FrameSkip:
-                    StartFrameExampleViaProcessor(skipFrame: true);
+                case DemoScenario.Frame:
+                    StartFrameExampleViaProcessor();
                     break;
 
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null);
+                    throw new System.ArgumentOutOfRangeException(nameof(scenario), scenario, null);
             }
         }
 
@@ -194,46 +130,42 @@ namespace Client.Frameworks.Processor.Demo
             switch (scenario)
             {
                 case DemoScenario.Serial:
-                    StartCoroutine(RunSerialCoroutines());
+                    StartCoroutine(DemoScenarios.RunSerialCoroutines());
                     break;
 
                 case DemoScenario.Parallel:
-                    StartCoroutine(ParallelProcess("A"));
-                    StartCoroutine(ParallelProcess("B"));
-                    StartCoroutine(ParallelProcess("C"));
+                    StartCoroutine(DemoScenarios.Parallel("A"));
+                    StartCoroutine(DemoScenarios.Parallel("B"));
+                    StartCoroutine(DemoScenarios.Parallel("C"));
                     break;
 
                 case DemoScenario.Exception:
-                    StartCoroutine(ExceptionRootProcess());
+                    StartCoroutine(DemoScenarios.ExceptionRoot());
                     break;
 
                 case DemoScenario.Abort:
-                    StartCoroutine(AbortProcess(new ProcessAborter()));
+                    StartCoroutine(DemoScenarios.Abort(new ProcessAborter()));
                     break;
 
                 case DemoScenario.Cancel:
                 {
                     Coroutine coroutine = null;
                     coroutine = StartCoroutine(
-                        CancelProcess(() => StopCoroutine(coroutine))
+                        DemoScenarios.Cancel(() => StopCoroutine(coroutine))
                     );
                     break;
                 }
 
-                case DemoScenario.FrameNoSkip:
-                    StartCoroutine(FrameDifferenceExample.RootEnumerator(skipFrame: false));
-                    break;
-
-                case DemoScenario.FrameSkip:
-                    StartCoroutine(FrameDifferenceExample.RootEnumerator(skipFrame: true));
+                case DemoScenario.Frame:
+                    StartCoroutine(FrameDifferenceExample.RootEnumerator());
                     break;
 
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null);
+                    throw new System.ArgumentOutOfRangeException(nameof(scenario), scenario, null);
             }
         }
 
-        void StartFrameExampleViaProcessor(bool skipFrame)
+        void StartFrameExampleViaProcessor()
         {
             if (!Application.isPlaying)
             {
@@ -241,7 +173,7 @@ namespace Client.Frameworks.Processor.Demo
                 return;
             }
 
-            _serialProcessor.StartProcess(() => FrameDifferenceExample.RootEnumerator(skipFrame));
+            _serialProcessor.StartProcess(() => FrameDifferenceExample.RootEnumerator());
         }
 
         void TickIfNotPlaying()
@@ -258,101 +190,6 @@ namespace Client.Frameworks.Processor.Demo
             {
                 _serialProcessorDriver.Update();
                 _parallelProcessorDriver.Update();
-            }
-        }
-
-        IEnumerator RunSerialCoroutines()
-        {
-            yield return SerialProcess("A");
-            yield return SerialProcess("B");
-            yield return SerialProcess("C");
-        }
-
-        IEnumerator SerialProcess(string name)
-        {
-            DemoLog.Log($"[Serial] {name}: start");
-            for (int step = 1; step <= 3; step++)
-            {
-                DemoLog.Log($"[Serial] {name}: step {step}");
-                yield return null;
-            }
-
-            DemoLog.Log($"[Serial] {name}: end");
-        }
-
-        IEnumerator ParallelProcess(string name)
-        {
-            DemoLog.Log($"[Parallel] {name}: start");
-            for (int step = 1; step <= 5; step++)
-            {
-                DemoLog.Log($"[Parallel] {name}: step {step}");
-                yield return null;
-            }
-
-            DemoLog.Log($"[Parallel] {name}: end");
-        }
-
-        IEnumerator ExceptionRootProcess()
-        {
-            DemoLog.Log("[Exception] root: start");
-            try
-            {
-                yield return ExceptionInnerProcess();
-            }
-            finally
-            {
-                DemoLog.Log("[Exception] root: finally");
-            }
-
-            DemoLog.Log("[Exception] root: end");
-        }
-
-        IEnumerator ExceptionInnerProcess()
-        {
-            DemoLog.Log("[Exception] inner: start");
-            yield return null;
-            throw new InvalidOperationException("Demo exception from nested process");
-        }
-
-        IEnumerator AbortProcess(IProcessAborter aborter)
-        {
-            DemoLog.Log("[Abort] start");
-            try
-            {
-                for (int step = 1; step <= 3; step++)
-                {
-                    DemoLog.Log($"[Abort] step {step}");
-                    if (step == 2)
-                    {
-                        aborter.ThrowAbortException();
-                    }
-
-                    yield return null;
-                }
-            }
-            finally
-            {
-                DemoLog.Log("[Abort] finally");
-            }
-        }
-
-        IEnumerator CancelProcess(Action requestCancel)
-        {
-            DemoLog.Log("[Cancel] start");
-            try
-            {
-                DemoLog.Log("[Cancel] step 1");
-                yield return null;
-
-                DemoLog.Log("[Cancel] step 2: request cancel");
-                requestCancel();
-                yield return null;
-
-                DemoLog.Log("[Cancel] not reached");
-            }
-            finally
-            {
-                DemoLog.Log("[Cancel] finally");
             }
         }
     }

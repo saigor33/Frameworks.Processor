@@ -13,7 +13,7 @@ namespace Client.Frameworks.Processor.Demo
 
         public void Draw()
         {
-            GUILayout.BeginArea(new Rect(10, 10, 330, 430), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 330, 380), GUI.skin.box);
 
             GUILayout.Label("Frameworks.Processor demo");
             GUILayout.Label($"Mode: {_runner.executionMode}");
@@ -32,9 +32,7 @@ namespace Client.Frameworks.Processor.Demo
             if (GUILayout.Button("Cancel")) _runner.RunScenario(DemoScenario.Cancel);
 
             GUILayout.Space(8);
-            GUILayout.Label("Frame difference example");
-            if (GUILayout.Button("Frames: no skip")) _runner.RunScenario(DemoScenario.FrameNoSkip);
-            if (GUILayout.Button("Frames: skip")) _runner.RunScenario(DemoScenario.FrameSkip);
+            if (GUILayout.Button("Frames")) _runner.RunScenario(DemoScenario.Frame);
 
             GUILayout.EndArea();
         }
