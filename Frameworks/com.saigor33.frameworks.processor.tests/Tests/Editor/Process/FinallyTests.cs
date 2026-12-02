@@ -245,9 +245,12 @@ namespace Frameworks.Processor.Tests
             }
         }
 
-        IEnumerator ThrowingInner(Exception exception)
+        IEnumerator ThrowingInner(Exception exception, bool throwException = true)
         {
-            if (exception != null)
+            // The if is required to keep this method an iterator: the throw must happen
+            // inside MoveNext, not when the method is called. A reachable yield break also
+            // keeps the compiler from reporting unreachable code.
+            if (throwException)
             {
                 throw exception;
             }
