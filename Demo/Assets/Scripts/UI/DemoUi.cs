@@ -13,7 +13,16 @@ namespace Client.Frameworks.Processor.Demo
 
         public void Draw()
         {
-            GUILayout.BeginArea(new Rect(10, 10, 330, 380), GUI.skin.box);
+            const float margin = 10f;
+            const float panelWidth = 330f;
+            const float panelHeight = 380f;
+
+            float width = Mathf.Max(0f, Mathf.Min(panelWidth, Screen.width - margin * 2f));
+            float height = Mathf.Max(0f, Mathf.Min(panelHeight, Screen.height - margin * 2f));
+            float x = Mathf.Max(margin, (Screen.width - width) * 0.5f);
+            float y = Mathf.Max(margin, (Screen.height - height) * 0.5f);
+
+            GUILayout.BeginArea(new Rect(x, y, width, height), GUI.skin.box);
 
             GUILayout.Label("Frameworks.Processor demo");
             GUILayout.Label($"Mode: {_runner.executionMode}");
