@@ -24,7 +24,9 @@ namespace Frameworks.Processor.Tests
         public void FinallyRunsOnNormalCompletion()
         {
             bool finallyCalled = false;
-            IProcessHandler handler = Start(() => ProcessWithFinally(() => finallyCalled = true));
+            IProcessHandler handler = Start(
+                () => TestEnumeratorHelpers.WaitOneFrameWithFinally(() => finallyCalled = true)
+            );
 
             Assert.That(finallyCalled, Is.False);
             Assert.That(handler.state, Is.EqualTo(ProcessState.WaitNextMove));
@@ -148,18 +150,6 @@ namespace Frameworks.Processor.Tests
             _serialProcessor.Update();
         }
 
-        IEnumerator ProcessWithFinally(Action onFinally)
-        {
-            try
-            {
-                yield return null;
-            }
-            finally
-            {
-                onFinally();
-            }
-        }
-
         IEnumerator ProcessWithThrowingFinally()
         {
             try
@@ -237,25 +227,12 @@ namespace Frameworks.Processor.Tests
         {
             try
             {
-                yield return ThrowingInner(exception);
+                yield return TestEnumeratorHelpers.Throw(exception);
             }
             finally
             {
                 throw new ApplicationException("root finally");
             }
-        }
-
-        IEnumerator ThrowingInner(Exception exception, bool throwException = true)
-        {
-            // The if is required to keep this method an iterator: the throw must happen
-            // inside MoveNext, not when the method is called. A reachable yield break also
-            // keeps the compiler from reporting unreachable code.
-            if (throwException)
-            {
-                throw exception;
-            }
-
-            yield break;
         }
 
         IEnumerator RootWithMultipleThrowingFinally(Exception exception)
@@ -274,7 +251,7 @@ namespace Frameworks.Processor.Tests
         {
             try
             {
-                yield return ThrowingInner(exception);
+                yield return TestEnumeratorHelpers.Throw(exception);
             }
             finally
             {

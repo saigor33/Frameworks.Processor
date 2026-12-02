@@ -76,8 +76,12 @@ namespace Frameworks.Processor.Tests
             bool firstFinallyCalled = false;
             bool secondFinallyCalled = false;
 
-            wrapper.StartProcess(() => FinallyProcess(() => firstFinallyCalled = true));
-            wrapper.StartProcess(() => FinallyProcess(() => secondFinallyCalled = true));
+            wrapper.StartProcess(
+                () => TestEnumeratorHelpers.WaitOneFrameWithFinally(() => firstFinallyCalled = true)
+            );
+            wrapper.StartProcess(
+                () => TestEnumeratorHelpers.WaitOneFrameWithFinally(() => secondFinallyCalled = true)
+            );
 
             wrapper.Deinitialize();
 
@@ -85,30 +89,13 @@ namespace Frameworks.Processor.Tests
             Assert.That(firstFinallyCalled, Is.True);
             Assert.That(secondFinallyCalled, Is.True);
             Assert.That(_logger.Exceptions, Is.Empty);
-            Assert.Throws<Exception>(() => wrapper.StartProcess(OnlyBreakProcess));
+            Assert.Throws<Exception>(() => wrapper.StartProcess(TestEnumeratorHelpers.OnlyBreak));
         }
 
         IEnumerator TraceProcess(string name, List<string> trace)
         {
             yield return null;
             trace.Add($"{name}:2");
-        }
-
-        IEnumerator FinallyProcess(Action onFinally)
-        {
-            try
-            {
-                yield return null;
-            }
-            finally
-            {
-                onFinally();
-            }
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
         }
     }
 }

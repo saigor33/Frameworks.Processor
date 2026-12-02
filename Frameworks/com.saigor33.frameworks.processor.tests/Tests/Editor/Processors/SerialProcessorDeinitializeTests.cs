@@ -31,7 +31,7 @@ namespace Frameworks.Processor.Tests
             Assert.That(thirdStarted, Is.False);
             Assert.That(serialProcessor.isQueueEmpty, Is.True);
             Assert.That(logger.Exceptions, Is.Empty);
-            Assert.Throws<Exception>(() => wrapper.StartProcess(() => OnlyBreakProcess()));
+            Assert.Throws<Exception>(() => wrapper.StartProcess(() => TestEnumeratorHelpers.OnlyBreak()));
         }
 
         IEnumerator ActiveProcess(Action onFinally)
@@ -56,11 +56,6 @@ namespace Frameworks.Processor.Tests
         {
             onStart();
             yield return null;
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
         }
     }
 }

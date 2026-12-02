@@ -23,7 +23,7 @@ namespace Frameworks.Processor.Tests
         public void DefaultLoggerReceivesFailure()
         {
             var expectedException = new InvalidOperationException("original");
-            IProcessHandler handler = Start(() => ThrowingProcess(expectedException));
+            IProcessHandler handler = Start(() => TestEnumeratorHelpers.Throw(expectedException));
 
             Assert.That(handler.exception, Is.SameAs(expectedException));
             Assert.That(_logger.Exceptions, Has.Count.EqualTo(1));
@@ -36,7 +36,7 @@ namespace Frameworks.Processor.Tests
             var expectedException = new InvalidOperationException("original");
             Exception reportedException = null;
             IProcessHandler handler = Start(
-                () => ThrowingProcess(expectedException),
+                () => TestEnumeratorHelpers.Throw(expectedException),
                 exception => reportedException = exception
             );
 
@@ -51,7 +51,7 @@ namespace Frameworks.Processor.Tests
             var expectedException = new InvalidOperationException("original");
             Exception reportedException = null;
             IProcessHandler handler = Start(
-                () => ThrowingProcess(expectedException),
+                () => TestEnumeratorHelpers.Throw(expectedException),
                 exception =>
                 {
                     reportedException = exception;
@@ -114,19 +114,6 @@ namespace Frameworks.Processor.Tests
             Action<Exception> onException = null)
         {
             return _serialProcessorWrapper.StartProcess(enumeratorFunc, onException);
-        }
-
-        IEnumerator ThrowingProcess(Exception exception, bool throwException = true)
-        {
-            // The if is required to keep this method an iterator: the throw must happen
-            // inside MoveNext, not when the method is called. A reachable yield break also
-            // keeps the compiler from reporting unreachable code.
-            if (throwException)
-            {
-                throw exception;
-            }
-
-            yield break;
         }
 
         IEnumerator AbortProcess(IProcessAborter aborter)

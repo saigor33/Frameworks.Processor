@@ -28,7 +28,7 @@ namespace Frameworks.Processor.Tests
             int finallyCount = 0;
 
             handler = _serialProcessorWrapper.StartProcess(
-                () => ProcessWithFinally(() =>
+                () => TestEnumeratorHelpers.WaitOneFrameWithFinally(() =>
                 {
                     stateInFinally = handler.state;
                     handler.RequestCancel();
@@ -86,18 +86,6 @@ namespace Frameworks.Processor.Tests
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(handler.isFailed, Is.False);
             Assert.That(_logger.Exceptions, Is.Empty);
-        }
-
-        IEnumerator ProcessWithFinally(Action onFinally)
-        {
-            try
-            {
-                yield return null;
-            }
-            finally
-            {
-                onFinally();
-            }
         }
 
         IEnumerator ThrowingRootWithFinally(Exception exception, Action onFinally)

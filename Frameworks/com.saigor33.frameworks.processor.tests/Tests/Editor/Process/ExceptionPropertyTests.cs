@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using NUnit.Framework;
 
 namespace Frameworks.Processor.Tests
@@ -21,7 +20,9 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ThrowsWhileProcessIsNotFinished()
         {
-            IProcessHandler handler = _serialProcessorWrapper.StartProcess(WaitingProcess);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                TestEnumeratorHelpers.WaitOneFrame
+            );
 
             Assert.Throws<Exception>(() => _ = handler.isFailed);
             Assert.Throws<Exception>(() => _ = handler.exception);
@@ -32,7 +33,7 @@ namespace Frameworks.Processor.Tests
         {
             var expectedException = new InvalidOperationException("test exception");
             IProcessHandler handler = _serialProcessorWrapper.StartProcess(
-                () => ThrowingProcess(expectedException)
+                () => TestEnumeratorHelpers.Throw(expectedException)
             );
 
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
@@ -45,34 +46,13 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ThrowsWhenProcessFinishedSuccessfully()
         {
-            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                TestEnumeratorHelpers.OnlyBreak
+            );
 
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(handler.isFailed, Is.False);
             Assert.Throws<Exception>(() => _ = handler.exception);
-        }
-
-        IEnumerator WaitingProcess()
-        {
-            yield return null;
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
-        }
-
-        IEnumerator ThrowingProcess(Exception exception, bool throwException = true)
-        {
-            // The if is required to keep this method an iterator: the throw must happen
-            // inside MoveNext, not when the method is called. A reachable yield break also
-            // keeps the compiler from reporting unreachable code.
-            if (throwException)
-            {
-                throw exception;
-            }
-
-            yield break;
         }
     }
 }

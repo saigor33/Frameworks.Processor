@@ -26,7 +26,7 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void OnlyBreakFinishesOnStart()
         {
-            IProcessHandler handler = StartProcess(OnlyBreakProcess());
+            IProcessHandler handler = StartProcess(TestEnumeratorHelpers.OnlyBreak());
 
             Assert.That(_testValue, Is.EqualTo(0));
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
@@ -120,7 +120,7 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void UpdateAfterFinishDoesNothing()
         {
-            StartProcess(OnlyBreakProcess());
+            StartProcess(TestEnumeratorHelpers.OnlyBreak());
 
             Assert.DoesNotThrow(() => _serialProcessor.Update());
             Assert.That(_serialProcessor.isQueueEmpty, Is.True);
@@ -134,11 +134,6 @@ namespace Frameworks.Processor.Tests
         void Tick()
         {
             _serialProcessor.Update();
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
         }
 
         IEnumerator OnlyReturnNullProcess()

@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using NUnit.Framework;
 
 namespace Frameworks.Processor.Tests
@@ -23,7 +22,7 @@ namespace Frameworks.Processor.Tests
         {
             var expectedException = new InvalidOperationException("test exception");
             IProcessHandler handler = _serialProcessorWrapper.StartProcess(
-                () => ThrowingProcess(expectedException)
+                () => TestEnumeratorHelpers.Throw(expectedException)
             );
 
             handler.RequestCancel();
@@ -37,7 +36,9 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void CancelFinishedSuccessfulProcessIsNoOp()
         {
-            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                TestEnumeratorHelpers.OnlyBreak
+            );
 
             handler.RequestCancel();
 
@@ -50,7 +51,7 @@ namespace Frameworks.Processor.Tests
         {
             bool finallyCalled = false;
             IProcessHandler handler = _serialProcessorWrapper.StartProcess(
-                () => WaitingProcess(() => finallyCalled = true)
+                () => TestEnumeratorHelpers.WaitOneFrameWithFinally(() => finallyCalled = true)
             );
 
             handler.RequestCancel();
@@ -58,36 +59,6 @@ namespace Frameworks.Processor.Tests
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(finallyCalled, Is.True);
             Assert.That(handler.isFailed, Is.False);
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
-        }
-
-        IEnumerator ThrowingProcess(Exception exception, bool throwException = true)
-        {
-            // The if is required to keep this method an iterator: the throw must happen
-            // inside MoveNext, not when the method is called. A reachable yield break also
-            // keeps the compiler from reporting unreachable code.
-            if (throwException)
-            {
-                throw exception;
-            }
-
-            yield break;
-        }
-
-        IEnumerator WaitingProcess(Action onFinally)
-        {
-            try
-            {
-                yield return null;
-            }
-            finally
-            {
-                onFinally();
-            }
         }
     }
 }

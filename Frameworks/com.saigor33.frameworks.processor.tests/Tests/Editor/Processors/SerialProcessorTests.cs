@@ -77,7 +77,9 @@ namespace Frameworks.Processor.Tests
         [Test]
         public void ProcessFinishedInFirstMoveIsNotQueued()
         {
-            IProcessHandler handler = _serialProcessorWrapper.StartProcess(OnlyBreakProcess);
+            IProcessHandler handler = _serialProcessorWrapper.StartProcess(
+                TestEnumeratorHelpers.OnlyBreak
+            );
 
             Assert.That(handler.state, Is.EqualTo(ProcessState.Finished));
             Assert.That(_serialProcessor.isQueueEmpty, Is.True);
@@ -97,11 +99,6 @@ namespace Frameworks.Processor.Tests
                 _trace.Add($"{name}:{step}");
                 yield return null;
             }
-        }
-
-        IEnumerator OnlyBreakProcess()
-        {
-            yield break;
         }
     }
 }
