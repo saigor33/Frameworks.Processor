@@ -2,7 +2,7 @@
 
 **Deterministic coroutine scheduler for Unity — explicit steps, safe cancellation, and EditMode-testable processes. No `UnityEngine` in the runtime assembly.**
 
-[![Unity 6000.3+](https://img.shields.io/badge/Unity-6000.3%2B-black?logo=unity)](#compatibility)
+[![Unity 2021.3+](https://img.shields.io/badge/Unity-2021.3%2B-black?logo=unity)](#compatibility)
 [![UPM](https://img.shields.io/badge/UPM-com.saigor33.processor-blue)](#installation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Release](https://img.shields.io/github/v/tag/saigor33/Frameworks.Processor?label=release)](https://github.com/saigor33/Frameworks.Processor/releases)
@@ -141,7 +141,7 @@ Add the package to `Packages/manifest.json`:
 To pin a version, add a revision after the path:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.0.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
 ```
 
 You can also use **Window > Package Manager > + > Add package from git URL...** with the same URL.
@@ -226,9 +226,10 @@ The repository contains 53 EditMode tests in `Frameworks/com.saigor33.processor.
 
 ## Compatibility
 
-- Unity 6000.3 or newer.
+- The packages support Unity 2021.3 or newer.
+- The Demo project is pinned to Unity 6000.3.3f1.
 - The runtime assembly uses `noEngineReferences: true` and does not reference `UnityEngine`.
-- No additional packages are required for the runtime. Unity Test Framework is used only by the test package.
+- No additional packages are required for the runtime. Unity Test Framework 1.4.6 is used only by the test package.
 
 ## License
 

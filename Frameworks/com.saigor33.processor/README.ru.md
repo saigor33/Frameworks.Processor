@@ -6,8 +6,8 @@
 
 ## Требования
 
-- Unity 6000.3 или новее.
-- Unity Test Framework — только для запуска тестов.
+- Unity 2021.3 или новее.
+- Unity Test Framework 1.4.6 — только для запуска тестов.
 - Runtime-пакет не использует `UnityEngine`; код пакета — чистый C#.
 
 ## Структура пакета
@@ -35,7 +35,7 @@ Frameworks/com.saigor33.processor/
 Чтобы зафиксировать версию, добавьте ревизию после пути:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.0.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
 ```
 
 Также можно использовать **Window > Package Manager > + > Add package from git URL...** с тем же URL.

@@ -6,8 +6,8 @@ The package does not use Unity coroutines, `Coroutine`, `YieldInstruction`, or `
 
 ## Requirements
 
-- Unity 6000.3 or newer.
-- Unity Test Framework only for running the tests.
+- Unity 2021.3 or newer.
+- Unity Test Framework 1.4.6 only for running the tests.
 - The runtime package does not use `UnityEngine`; the package code is pure C#.
 
 ## Package layout
@@ -35,7 +35,7 @@ Add the package to the consumer project's `Packages/manifest.json`:
 To pin a version, add a revision after the path:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.0.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
 ```
 
 You can also use **Window > Package Manager > + > Add package from git URL...** with the same URL.

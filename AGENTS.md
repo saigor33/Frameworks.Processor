@@ -6,13 +6,13 @@ Guidance for AI agents working in this repository.
 
 - Runtime package: `Frameworks/com.saigor33.processor`.
 - Test package: `Frameworks/com.saigor33.processor.tests`.
-- Demo project: `Demo`.
+- Demo project: `Demo` (Unity 6000.3.3f1). The packages themselves support Unity 2021.3+.
 - Package docs: `README.md` / `README.ru.md`, `CHANGELOG.md` / `CHANGELOG.ru.md`, `LICENSE.md` in the package root.
 - Package internals: `Frameworks/com.saigor33.processor/Agents.md`.
 
 ## Constraints
 
-- Minimum Unity version: **6000.3**.
+- Minimum Unity version: **2021.3**.
 - The runtime assembly uses `noEngineReferences: true`: do not reference `UnityEngine` from `Frameworks/com.saigor33.processor`.
 - Public API names are camelCase. Renaming requires a major version and a CHANGELOG entry.
 - Do not edit `.meta` files by hand. Let Unity generate them.

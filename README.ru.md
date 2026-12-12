@@ -2,7 +2,7 @@
 
 **Детерминированный планировщик корутин для Unity — явные шаги, безопасная отмена и тесты без сцен. Без зависимости от `UnityEngine` в runtime-сборке.**
 
-[![Unity 6000.3+](https://img.shields.io/badge/Unity-6000.3%2B-black?logo=unity)](#совместимость)
+[![Unity 2021.3+](https://img.shields.io/badge/Unity-2021.3%2B-black?logo=unity)](#совместимость)
 [![UPM](https://img.shields.io/badge/UPM-com.saigor33.processor-blue)](#установка)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Release](https://img.shields.io/github/v/tag/saigor33/Frameworks.Processor?label=release)](https://github.com/saigor33/Frameworks.Processor/releases)
@@ -141,7 +141,7 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 Чтобы зафиксировать версию, добавьте ревизию после пути:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.0.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
 ```
 
 Также можно использовать **Window > Package Manager > + > Add package from git URL...** с тем же URL.
@@ -226,9 +226,10 @@ Demo/
 
 ## Совместимость
 
-- Unity 6000.3 или новее.
+- Пакеты поддерживают Unity 2021.3 или новее.
+- Demo-проект зафиксирован на Unity 6000.3.3f1.
 - Runtime-сборка использует `noEngineReferences: true` и не ссылается на `UnityEngine`.
-- Дополнительные пакеты для runtime не нужны. Unity Test Framework используется только тестовым пакетом.
+- Дополнительные пакеты для runtime не нужны. Unity Test Framework 1.4.6 используется только тестовым пакетом.
 
 ## Лицензия
 
