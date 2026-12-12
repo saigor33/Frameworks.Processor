@@ -4,6 +4,7 @@
   "version": "2.0.0",
   "unity": "6000.3",
   "description": "Deterministic IEnumerator-based process scheduler with serial and parallel processors.",
+  "license": "MIT",
   "keywords": [
     "coroutine",
     "process",
@@ -12,6 +13,10 @@
   ],
   "author": {
     "name": "saigor33",
-    "url": "https://github.com/saigor33"
-  }
+    "url": "https://github.com/saigor33/Frameworks.Processor"
+  },
+  "dependencies": {},
+  "documentationUrl": "https://github.com/saigor33/Frameworks.Processor/blob/master/Frameworks/com.saigor33.processor/README.md",
+  "changelogUrl": "https://github.com/saigor33/Frameworks.Processor/blob/master/Frameworks/com.saigor33.processor/CHANGELOG.md",
+  "licensesUrl": "https://github.com/saigor33/Frameworks.Processor/blob/master/Frameworks/com.saigor33.processor/LICENSE.md"
 }
