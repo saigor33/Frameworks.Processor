@@ -1,4 +1,4 @@
-# Frameworks.Processor
+# Processor
 
 Детерминированный планировщик корутин на `IEnumerator` для Unity. Одна корутина называется **process**. Процессы запускаются на `SerialProcessor` или `ParallelProcessor`, а продвижением занимается `UpdateProcessorDriver`.
 
@@ -22,14 +22,14 @@
 ```
 Frameworks.Processor/
 ├── Frameworks/
-│   ├── com.saigor33.frameworks.processor/
+│   ├── com.saigor33.processor/
 │   │   ├── package.json
 │   │   ├── Agents.md
-│   │   ├── saigor33.Frameworks.Processor.asmdef
+│   │   ├── saigor33.Processor.asmdef
 │   │   ├── ProcessHandler/
 │   │   ├── Process/
 │   │   └── Processors/
-│   └── com.saigor33.frameworks.processor.tests/
+│   └── com.saigor33.processor.tests/
 │       ├── package.json
 │       └── Tests/Editor/
 ├── Demo/
@@ -40,10 +40,10 @@ Frameworks.Processor/
 └── .gitignore
 ```
 
-- `Frameworks/com.saigor33.frameworks.processor` — runtime-пакет, единственный источник кода процессов.
-- `Frameworks/com.saigor33.frameworks.processor.tests` — отдельный UPM-пакет с EditMode-тестами.
+- `Frameworks/com.saigor33.processor` — runtime-пакет, единственный источник кода процессов.
+- `Frameworks/com.saigor33.processor.tests` — отдельный UPM-пакет с EditMode-тестами.
 - `Demo` — Unity-проект с примерами.
-- Подробности внутреннего устройства и отличий от Unity coroutine — в [`Agents.md`](Frameworks/com.saigor33.frameworks.processor/Agents.md).
+- Подробности внутреннего устройства и отличий от Unity coroutine — в [`Agents.md`](Frameworks/com.saigor33.processor/Agents.md).
 
 ## Требования
 
@@ -60,7 +60,7 @@ Frameworks.Processor/
 ```json
 {
   "dependencies": {
-    "com.saigor33.frameworks.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor"
+    "com.saigor33.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.processor"
   }
 }
 ```
@@ -70,11 +70,11 @@ Frameworks.Processor/
 ```json
 {
   "dependencies": {
-    "com.saigor33.frameworks.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor",
-    "com.saigor33.frameworks.processor.tests": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.frameworks.processor.tests"
+    "com.saigor33.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.processor",
+    "com.saigor33.processor.tests": "https://github.com/saigor33/Frameworks.Processor.git?path=/Frameworks/com.saigor33.processor.tests"
   },
   "testables": [
-    "com.saigor33.frameworks.processor.tests"
+    "com.saigor33.processor.tests"
   ]
 }
 ```
@@ -84,8 +84,8 @@ Frameworks.Processor/
 В `Demo/Packages/manifest.json` пакеты подключены относительными путями:
 
 ```json
-"com.saigor33.frameworks.processor": "file:../../Frameworks/com.saigor33.frameworks.processor",
-"com.saigor33.frameworks.processor.tests": "file:../../Frameworks/com.saigor33.frameworks.processor.tests"
+"com.saigor33.processor": "file:../../Frameworks/com.saigor33.processor",
+"com.saigor33.processor.tests": "file:../../Frameworks/com.saigor33.processor.tests"
 ```
 
 Пути `file:` в Unity считаются от папки `Packages` проекта.
@@ -95,7 +95,7 @@ Frameworks.Processor/
 ```csharp
 using System;
 using System.Collections;
-using Frameworks.Processor;
+using saigor33.Processor;
 using UnityEngine;
 
 public sealed class GameLoop : MonoBehaviour
@@ -299,7 +299,7 @@ parallel.Deinitialize();
 
 ## Отличия от Unity coroutine
 
-| | Unity coroutine | Frameworks.Processor |
+| | Unity coroutine | Processor |
 |---|---|---|
 | Драйвер | планировщик Unity | `UpdateProcessorDriver.Update()` вручную |
 | Единица выполнения | корутина `MonoBehaviour` | процесс на `SerialProcessor`/`ParallelProcessor` |
@@ -330,7 +330,7 @@ parallel.Deinitialize();
 
 ## Тесты
 
-Тесты находятся в отдельном пакете `com.saigor33.frameworks.processor.tests` и подключены в Demo через `testables`. Они EditMode и не требуют сцен.
+Тесты находятся в отдельном пакете `com.saigor33.processor.tests` и подключены в Demo через `testables`. Они EditMode и не требуют сцен.
 
 Запуск из Unity: `Window > General > Test Runner > EditMode > Run All`.
 
@@ -361,7 +361,7 @@ parallel.Deinitialize();
 
 ## Demo
 
-1. Откройте сцену `Demo/Assets/Scenes/Client.Frameworks.Processor.unity`.
+1. Откройте сцену `Demo/Assets/Scenes/Client.Processor.unity`.
 2. Войдите в Play mode.
 3. В левом верхнем углу появится OnGUI-панель:
    - переключатель режима `Processor` / `Unity coroutine`;
@@ -457,10 +457,10 @@ IEnumerator ConditionalEnumerator(bool skipFrame)
 
 ## Разработка
 
-- Runtime-код меняется только в `Frameworks/com.saigor33.frameworks.processor`.
-- Тесты — только в `Frameworks/com.saigor33.frameworks.processor.tests`.
+- Runtime-код меняется только в `Frameworks/com.saigor33.processor`.
+- Тесты — только в `Frameworks/com.saigor33.processor.tests`.
 - Demo не содержит runtime-кода и не должен использоваться как источник пакета.
 - При переносе файлов сохраняйте `.meta` через `git mv`.
-- Новые asmdef-ссылки указывайте по имени сборки: `saigor33.Frameworks.Processor`.
-- Стиль сообщений коммитов: `Frameworks.Processor: <краткое описание>`.
-- Внутренние инварианты и правила для агентов описаны в [`Agents.md`](Frameworks/com.saigor33.frameworks.processor/Agents.md).
+- Новые asmdef-ссылки указывайте по имени сборки: `saigor33.Processor`.
+- Стиль сообщений коммитов: `saigor33.Processor: <краткое описание>`.
+- Внутренние инварианты и правила для агентов описаны в [`Agents.md`](Frameworks/com.saigor33.processor/Agents.md).

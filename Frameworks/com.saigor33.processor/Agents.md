@@ -1,10 +1,10 @@
-# Frameworks.Processor — package notes
+# saigor33.Processor — package notes
 
 This document describes the runtime package internals and behavior. Repository layout, installation, tests and demo instructions are in the repository `README.md`.
 
 ## What it is
 
-`Frameworks.Processor` is a deterministic coroutine scheduler for Unity built on `IEnumerator`. One coroutine is a `Process`. A process is advanced explicitly by `Move()` and can be executed by:
+`saigor33.Processor` is a deterministic coroutine scheduler for Unity built on `IEnumerator`. One coroutine is a `Process`. A process is advanced explicitly by `Move()` and can be executed by:
 
 - `SerialProcessor` — one process at a time, strict queue order;
 - `ParallelProcessor` — cooperative interleaving, one `Move()` per active process per update.
@@ -105,7 +105,7 @@ Normal iterator completion runs `finally` in the generated state machine. Explic
 
 ## Difference from Unity coroutines
 
-| | Unity coroutine | Frameworks.Processor |
+| | Unity coroutine | saigor33.Processor |
 |---|---|---|
 | Driver | Unity coroutine scheduler | explicit `UpdateProcessorDriver.Update()` |
 | Start | `StartCoroutine` | `StartProcess`; first step runs immediately |
