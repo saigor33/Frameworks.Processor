@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public sealed class DemoUi
     {
@@ -24,7 +24,7 @@ namespace Client.Frameworks.Processor.Demo
 
             GUILayout.BeginArea(new Rect(x, y, width, height), GUI.skin.box);
 
-            GUILayout.Label("Frameworks.Processor demo");
+            GUILayout.Label("Processor demo");
             GUILayout.Label($"Mode: {_runner.executionMode}");
             GUILayout.Label("Processor is advanced by Update: one Move per frame.");
 

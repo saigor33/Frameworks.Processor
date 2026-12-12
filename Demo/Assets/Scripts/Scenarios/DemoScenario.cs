@@ -1,4 +1,4 @@
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public enum DemoExecutionMode
     {

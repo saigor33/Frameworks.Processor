@@ -148,7 +148,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 254345b096a378b40bd77aa3526d47ed, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Client.Demo::Client.Frameworks.Processor.Demo.DemoRunner
+  m_EditorClassIdentifier: Client.Demo::Client.Processor.Demo.DemoRunner
 --- !u!114 &541984309
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -160,7 +160,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 06c5fc0dc44244fb9b11756eb4cb13a4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Client.Demo::Client.Frameworks.Processor.Demo.DemoContextMenu
+  m_EditorClassIdentifier: Client.Demo::Client.Processor.Demo.DemoContextMenu
   runner: {fileID: 541984307}
 --- !u!4 &541984308
 Transform:

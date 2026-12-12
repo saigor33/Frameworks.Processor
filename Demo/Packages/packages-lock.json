@@ -1,17 +1,17 @@
 {
   "dependencies": {
-    "com.saigor33.frameworks.processor": {
-      "version": "file:../../Frameworks/com.saigor33.frameworks.processor",
+    "com.saigor33.processor": {
+      "version": "file:../../Frameworks/com.saigor33.processor",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
-    "com.saigor33.frameworks.processor.tests": {
-      "version": "file:../../Frameworks/com.saigor33.frameworks.processor.tests",
+    "com.saigor33.processor.tests": {
+      "version": "file:../../Frameworks/com.saigor33.processor.tests",
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.saigor33.frameworks.processor": "1.0.0",
+        "com.saigor33.processor": "2.0.0",
         "com.unity.test-framework": "1.6.0"
       }
     },

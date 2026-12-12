@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public static class FrameDifferenceExample
     {

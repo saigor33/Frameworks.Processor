@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public class DemoContextMenu : MonoBehaviour
     {

@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
-using Frameworks.Processor;
+using saigor33.Processor;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     internal static class DemoScenarios
     {

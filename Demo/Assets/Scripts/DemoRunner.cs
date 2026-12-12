@@ -1,8 +1,8 @@
 using System.Collections;
-using Frameworks.Processor;
+using saigor33.Processor;
 using UnityEngine;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public class DemoRunner : MonoBehaviour
     {

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public static class DemoLog
     {

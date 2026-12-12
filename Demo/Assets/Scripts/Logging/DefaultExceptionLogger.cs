@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections;
 using System.Text;
-using Frameworks.Processor;
+using saigor33.Processor;
 
-namespace Client.Frameworks.Processor.Demo
+namespace Client.Processor.Demo
 {
     public class DefaultExceptionLogger : IDefaultExceptionLogger
     {

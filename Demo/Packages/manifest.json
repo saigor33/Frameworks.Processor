@@ -1,7 +1,7 @@
 {
   "dependencies": {
-    "com.saigor33.frameworks.processor": "file:../../Frameworks/com.saigor33.frameworks.processor",
-    "com.saigor33.frameworks.processor.tests": "file:../../Frameworks/com.saigor33.frameworks.processor.tests",
+    "com.saigor33.processor": "file:../../Frameworks/com.saigor33.processor",
+    "com.saigor33.processor.tests": "file:../../Frameworks/com.saigor33.processor.tests",
     "com.unity.2d.animation": "13.0.2",
     "com.unity.2d.aseprite": "3.0.1",
     "com.unity.2d.psdimporter": "12.0.1",
@@ -56,7 +56,7 @@
     "com.unity.modules.xr": "1.0.0"
   },
   "testables": [
-    "com.saigor33.frameworks.processor.tests"
+    "com.saigor33.processor.tests"
   ],
   "scopedRegistries": [
     {
