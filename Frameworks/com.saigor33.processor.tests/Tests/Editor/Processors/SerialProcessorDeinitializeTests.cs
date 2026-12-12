@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using NUnit.Framework;
 
-namespace Frameworks.Processor.Tests
+namespace saigor33.Processor.Tests
 {
     [TestFixture]
     public class SerialProcessorDeinitializeTests

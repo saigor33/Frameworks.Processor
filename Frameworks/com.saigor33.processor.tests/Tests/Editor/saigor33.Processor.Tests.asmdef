@@ -1,10 +1,10 @@
 {
-    "name": "saigor33.Frameworks.Processor.Tests",
-    "rootNamespace": "Frameworks.Processor.Tests",
+    "name": "saigor33.Processor.Tests",
+    "rootNamespace": "saigor33.Processor.Tests",
     "references": [
         "UnityEditor.TestRunner",
         "UnityEngine.TestRunner",
-        "saigor33.Frameworks.Processor"
+        "saigor33.Processor"
     ],
     "includePlatforms": [
         "Editor"

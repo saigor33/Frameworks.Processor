@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 
-namespace Frameworks.Processor.Tests
+namespace saigor33.Processor.Tests
 {
     internal static class TestEnumeratorHelpers
     {

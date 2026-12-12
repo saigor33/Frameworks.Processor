@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Frameworks.Processor.Tests
+namespace saigor33.Processor.Tests
 {
     public sealed class RecordingExceptionLogger : IDefaultExceptionLogger
     {

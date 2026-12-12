@@ -1,0 +1,15 @@
+{
+  "name": "com.saigor33.processor.tests",
+  "displayName": "Processor Tests",
+  "version": "2.0.0",
+  "unity": "6000.3",
+  "description": "EditMode unit tests for com.saigor33.processor.",
+  "dependencies": {
+    "com.saigor33.processor": "2.0.0",
+    "com.unity.test-framework": "1.6.0"
+  },
+  "author": {
+    "name": "saigor33",
+    "url": "https://github.com/saigor33"
+  }
+}
