@@ -222,7 +222,7 @@ Demo/
 
 ## Тесты
 
-В репозитории 62 EditMode-теста в `Frameworks/com.saigor33.processor.tests`. Запуск: `Window > General > Test Runner > EditMode > Run All`.
+В репозитории 53 EditMode-теста в `Frameworks/com.saigor33.processor.tests`. Запуск: `Window > General > Test Runner > EditMode > Run All`.
 
 ## Совместимость
 

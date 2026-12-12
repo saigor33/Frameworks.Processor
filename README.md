@@ -222,7 +222,7 @@ In Edit mode, the `DemoContextMenu` actions advance processor scenarios by 20 st
 
 ## Tests
 
-The repository contains 62 EditMode tests in `Frameworks/com.saigor33.processor.tests`. Run them from `Window > General > Test Runner > EditMode > Run All`.
+The repository contains 53 EditMode tests in `Frameworks/com.saigor33.processor.tests`. Run them from `Window > General > Test Runner > EditMode > Run All`.
 
 ## Compatibility
 
