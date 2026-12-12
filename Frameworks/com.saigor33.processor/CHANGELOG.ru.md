@@ -5,6 +5,13 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 проект следует [семантическому версионированию](https://semver.org/lang/ru/).
 
+## [2.1.0] - 2026-12-12
+
+### Изменено
+
+- Минимальная версия Unity понижена с 6000.3 до 2021.3.
+- Тестовый пакет переведён на Unity Test Framework 1.4.6.
+
 ## [2.0.0] - 2026-12-12
 
 ### Изменено
@@ -30,5 +37,6 @@
 - Полный стек энумераторов в `exception.Data["FullProcessStackTrace"]`.
 - EditMode-тесты и Demo-проект.
 
+[2.1.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v2.1.0
 [2.0.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v2.0.0
 [1.0.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v1.0.0
