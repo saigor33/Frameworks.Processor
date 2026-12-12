@@ -11,8 +11,8 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "com.saigor33.processor": "2.0.0",
-        "com.unity.test-framework": "1.6.0"
+        "com.saigor33.processor": "2.1.0",
+        "com.unity.test-framework": "1.4.6"
       }
     },
     "com.unity.2d.animation": {
