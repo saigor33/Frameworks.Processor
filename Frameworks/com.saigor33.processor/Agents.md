@@ -1,6 +1,6 @@
 # saigor33.Processor — package notes
 
-This document describes the runtime package internals and behavior. Repository layout, installation, tests and demo instructions are in the repository `README.md`.
+This document describes the runtime package internals and behavior. The repository `README.md` has the overview and repository layout; this package `README.md` has installation and the API reference; `AGENTS.md` has test instructions.
 
 ## What it is
 

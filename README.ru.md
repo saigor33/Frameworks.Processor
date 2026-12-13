@@ -2,12 +2,14 @@
 
 **Детерминированный планировщик корутин для Unity — явные шаги, безопасная отмена и тесты без сцен. Без зависимости от `UnityEngine` в runtime-сборке.**
 
-[![Unity 2021.3+](https://img.shields.io/badge/Unity-2021.3%2B-black?logo=unity)](#совместимость)
+[![Unity 2021.3+](https://img.shields.io/badge/Unity-2021.3%2B-black?logo=unity)](Frameworks/com.saigor33.processor/README.ru.md#требования)
 [![UPM](https://img.shields.io/badge/UPM-com.saigor33.processor-blue)](#установка)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Release](https://img.shields.io/github/v/tag/saigor33/Frameworks.Processor?label=release)](https://github.com/saigor33/Frameworks.Processor/releases)
 
 [English](README.md) · Русский
+
+> **Это обзорная документация:** идея, отличие от Unity coroutines и быстрый старт. Полная документация, справочник API, гарантии и ограничения — в [документации пакета](Frameworks/com.saigor33.processor/README.ru.md).
 
 ## Зачем нужен Processor?
 
@@ -19,27 +21,123 @@ Processor превращает корутину в явный объект с ш
 - явное состояние: `WaitNextMove`, `Moving`, `Finishing`, `Finished`;
 - сохранённая ошибка и исключение;
 - гарантированная очистка через `Dispose`;
-- EditMode-тесты без сцен и ожидания кадров.
+- EditMode-тесты без сцен и ожидания кадров;
+- нет зависимости от `UnityEngine` в runtime-сборке.
 
 Подходит для геймплейных последовательностей, диалогов, обучения, загрузки, AI и любой логики на корутинах, которой нужны детерминированные тесты и безопасная отмена.
 
 Это не замена корутинам Unity для работы со временем и не многопоточность: здесь нет `WaitForSeconds`, а `ParallelProcessor` — кооперативное чередование в главном потоке.
 
-## Возможности
+## Как это работает
 
-- Вложенные `IEnumerator` без ограничения глубины.
-- Два режима выполнения:
-  - `SerialProcessor` — строгая очередь, следующий процесс стартует только после завершения предыдущего;
-  - `ParallelProcessor` — каждый активный процесс делает по одному шагу за `Update`.
-- Явное состояние процесса: `WaitNextMove`, `Moving`, `Finishing`, `Finished`.
-- Проверка результата: `isFailed`, `exception`.
-- Отмена через `IProcessHandler.RequestCancel()` и `ICancellationToken`.
-- Кооперативный abort через `IProcessAborter.ThrowAbortException()`.
-- Гарантированное выполнение `finally`/`using` при отмене, abort и ошибке.
-- Агрегация исключений, выброшенных из `finally`.
-- Полный стек активных энумераторов в `exception.Data["FullProcessStackTrace"]`.
-- Детерминированные EditMode-тесты без сцен и ожидания кадров.
-- Нет зависимости от `UnityEngine` в runtime-сборке.
+- Процесс — обычный `IEnumerator`, а не корутина Unity.
+- `SerialProcessor` выполняет процессы по очереди; `ParallelProcessor` продвигает каждый активный процесс один раз за `Update()`.
+- Шаг — это `Move()`, его вызывает `UpdateProcessorDriver.Update()`.
+- `StartProcess` выполняет первый шаг сразу.
+
+```csharp
+serial.StartProcess(() => MyProcess()); // первый шаг сразу
+driver.Update();                        // дальше — по одному Move за Update
+```
+
+Вложенные `IEnumerator` добавляются в стек и продвигаются в том же `Move()`, поэтому новый шаг начинает только `yield return null`. Код пакета не обращается к `UnityEngine`.
+
+## Отличия от Unity coroutine
+
+- **Управление шагом** — `Move()` вызываете вы; корутины продвигает планировщик Unity.
+- **Без лишних границ кадров** — вложенный `IEnumerator` и `yield break` выполняются в том же `Move()`; новый шаг начинает только `yield return null`. Unity возобновляет корутину на следующем кадре после любого `yield`.
+- **Исключения** — ловятся на границе процесса для всей цепочки вложенных энумераторов, сохраняются в `exception` и передаются в `onException` или логгер.
+- **Стек ошибки** — обычный stack trace дополняется цепочкой активных энумераторов в `exception.Data["FullProcessStackTrace"]`.
+- **`finally` / `using`** — гарантированы при отмене, abort и ошибке; исключения из `finally` агрегируются.
+- **Отмена** — `IProcessHandler.RequestCancel()`, `ICancellationToken` и кооперативный abort.
+- **Время жизни** — процесс не привязан к `MonoBehaviour`: работает, пока драйвер вызывает `Update()`, и переживает деактивацию; завершается при завершении, ошибке, отмене или деинициализации.
+- **Состояние** — `state`, `isFailed`, `exception` и очередь вместо handle `Coroutine`.
+- **Тесты** — детерминированные EditMode-тесты без сцен и ожидания кадров.
+
+Полная таблица — в [документации пакета](Frameworks/com.saigor33.processor/README.ru.md#отличия-от-unity-coroutine).
+
+## Пример: разбиение по кадрам
+
+Demo (`Demo/Assets/Scripts/FrameDifferenceExample.cs`) запускает одни и те же пять энумераторов как процесс и как корутину Unity:
+
+```csharp
+IEnumerator RootEnumerator()
+{
+    DemoLog.Log("Root: before nested");
+    yield return NestedEnumerator();
+    DemoLog.Log("Root: after nested");
+}
+
+IEnumerator NestedEnumerator()
+{
+    DemoLog.Log("Nested: before calls");
+
+    DemoLog.Log("Nested: call LeafEnumerator");
+    yield return LeafEnumerator();
+    DemoLog.Log("Nested: after LeafEnumerator");
+
+    DemoLog.Log("Nested: call NullEnumerator");
+    yield return NullEnumerator();
+    DemoLog.Log("Nested: after NullEnumerator");
+
+    DemoLog.Log("Nested: call ConditionalEnumerator(false)");
+    yield return ConditionalEnumerator(skipFrame: false);
+    DemoLog.Log("Nested: after ConditionalEnumerator(false)");
+
+    DemoLog.Log("Nested: call ConditionalEnumerator(true)");
+    yield return ConditionalEnumerator(skipFrame: true);
+    DemoLog.Log("Nested: after ConditionalEnumerator(true)");
+
+    DemoLog.Log("Nested: exit");
+}
+
+IEnumerator LeafEnumerator()
+{
+    DemoLog.Log("Leaf: before yield break");
+    yield break;
+}
+
+IEnumerator NullEnumerator()
+{
+    DemoLog.Log("Null: before yield return null");
+    yield return null;
+    DemoLog.Log("Null: after yield return null");
+}
+
+IEnumerator ConditionalEnumerator(bool skipFrame)
+{
+    if (skipFrame)
+    {
+        DemoLog.Log("Conditional: before yield return null");
+        yield return null;
+        DemoLog.Log("Conditional: after yield return null");
+    }
+}
+```
+
+| Processor | Unity coroutine | Сообщение лога |
+|---|---|---|
+| `Frame #1` | `Frame #1` | `Root: before nested` |
+| `Frame #1` | `Frame #1` | `Nested: before calls` |
+| `Frame #1` | `Frame #1` | `Nested: call LeafEnumerator` |
+| `Frame #1` | `Frame #1` | `Leaf: before yield break` |
+| `Frame #1` | `Frame #2` | `Nested: after LeafEnumerator` |
+| `Frame #1` | `Frame #2` | `Nested: call NullEnumerator` |
+| `Frame #1` | `Frame #2` | `Null: before yield return null` |
+| `Frame #2` | `Frame #3` | `Null: after yield return null` |
+| `Frame #2` | `Frame #3` | `Nested: after NullEnumerator` |
+| `Frame #2` | `Frame #3` | `Nested: call ConditionalEnumerator(false)` |
+| `Frame #2` | `Frame #4` | `Nested: after ConditionalEnumerator(false)` |
+| `Frame #2` | `Frame #4` | `Nested: call ConditionalEnumerator(true)` |
+| `Frame #2` | `Frame #4` | `Conditional: before yield return null` |
+| `Frame #3` | `Frame #5` | `Conditional: after yield return null` |
+| `Frame #3` | `Frame #5` | `Nested: after ConditionalEnumerator(true)` |
+| `Frame #3` | `Frame #5` | `Nested: exit` |
+| `Frame #3` | `Frame #5` | `Root: after nested` |
+
+Номера кадров приведены относительно запуска сценария.
+
+В processor-режиме вложенный `IEnumerator` продвигается в том же `Move`: `LeafEnumerator` (`yield break`) и `ConditionalEnumerator(false)` не стоят кадра. Unity coroutine переходит на следующий кадр на каждом `yield return <IEnumerator>`, даже если вложенный энумератор завершается сразу. Явный `yield return null` в `ConditionalEnumerator(true)` добавляет кадр в обоих режимах, поэтому итог — 3 кадра у processor против 5 у Unity.
 
 ## Быстрый старт
 
@@ -126,81 +224,40 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 }
 ```
 
+`StartProcess` выполняет первый шаг сразу. Во все перегрузки можно передать `Action<Exception> onException`, чтобы обработать ошибку без `IDefaultExceptionLogger`.
+
 ## Установка
 
-Добавьте пакет в `Packages/manifest.json`:
-
-```json
-{
-  "dependencies": {
-    "com.saigor33.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor"
-  }
-}
-```
-
-Чтобы зафиксировать версию, добавьте ревизию после пути:
+Используйте **Window > Package Manager > + > Add package from git URL...** с зафиксированной версией:
 
 ```text
 https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
 ```
 
-Также можно использовать **Window > Package Manager > + > Add package from git URL...** с тем же URL.
-
-Тестовый пакет нужен только при разработке:
-
-```json
-{
-  "dependencies": {
-    "com.saigor33.processor": "https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor",
-    "com.saigor33.processor.tests": "https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor.tests"
-  },
-  "testables": [
-    "com.saigor33.processor.tests"
-  ]
-}
-```
-
-## API кратко
-
-| API | Назначение |
-|---|---|
-| `Process` | Внутренний тип одного процесса: стек `IEnumerator`, `Move()`, `state`, `isFailed`, `exception`. |
-| `ProcessState` | `WaitNextMove`, `Moving`, `Finishing`, `Finished`. |
-| `IProcessHandler` | Публичный handle: состояние, ошибка, `RequestCancel()`. |
-| `IProcessAborter` | `ThrowAbortException()` — кооперативная остановка без статуса ошибки. |
-| `ICancellationToken` | Флаг `isCancelRequested` для проверок внутри процесса. |
-| `SerialProcessor` | Строгая очередь процессов. |
-| `ParallelProcessor` | Список активных процессов, по одному шагу на `Update`. |
-| `SerialProcessorWrapper` / `ParallelProcessorWrapper` | Публичная обёртка процессора: `StartProcess`, `Deinitialize`, `isDeinitialized`. |
-| `UpdateProcessorDriver<TProcessor>` | Вызывает `Update()` у зарегистрированных процессоров. |
-| `ProcessFactory` | Внутренняя фабрика процессов с aborter, cancellation token и `onException`. |
-| `ProcessorsFactory` | Создаёт и регистрирует serial/parallel процессоры. |
-| `IDefaultExceptionLogger` | Логгер ошибок процесса по умолчанию. |
-
-## Гарантии
-
-- `StartProcess` выполняет первый шаг сразу; дальнейшие шаги происходят только при `Update()` соответствующего драйвера.
-- `SerialProcessor` продвигает только первый процесс. `ParallelProcessor` продвигает каждый активный процесс один раз за `Update()`.
-- `finally` и `using` выполняются при нормальном завершении, ошибке, отмене и abort.
-- Исключения из любого вложенного энумератора ловятся на границе процесса. Исходная ошибка сохраняется, ошибки из `finally` агрегируются.
-- Отмена через `IProcessHandler` удаляет процесс из его процессора.
-- `isFailed` и `exception` доступны только после перехода процесса в `Finished`.
-- Всё выполняется в главном потоке; шаги процессов кооперативные.
-
 ## Структура репозитория
 
-Пакеты репозитория лежат в папке `Frameworks/`:
-
 ```text
-Frameworks/
-├── com.saigor33.processor/
-│   ├── Process/
-│   ├── ProcessHandler/
-│   ├── Processors/
-│   └── UpdateProcessorDriver.cs
-└── com.saigor33.processor.tests/
-    └── Tests/Editor/
-Demo/
+Frameworks.Processor/
+├── Frameworks/
+│   ├── com.saigor33.processor/
+│   │   ├── Process/
+│   │   ├── ProcessHandler/
+│   │   ├── Processors/
+│   │   ├── UpdateProcessorDriver.cs
+│   │   ├── saigor33.Processor.asmdef
+│   │   ├── package.json
+│   │   ├── README.md / README.ru.md
+│   │   ├── CHANGELOG.md / CHANGELOG.ru.md
+│   │   └── LICENSE.md
+│   └── com.saigor33.processor.tests/
+│       └── Tests/Editor/
+├── Demo/
+│   ├── Assets/
+│   ├── Packages/
+│   └── ProjectSettings/
+├── README.md / README.ru.md
+├── AGENTS.md
+└── LICENSE
 ```
 
 ## Документация
@@ -211,25 +268,6 @@ Demo/
 - [Changelog (English)](Frameworks/com.saigor33.processor/CHANGELOG.md)
 - [Внутреннее устройство пакета](Frameworks/com.saigor33.processor/Agents.md)
 - [Правила для агентов](AGENTS.md)
-
-## Demo
-
-1. Откройте сцену `Demo/Assets/Scenes/Client.Processor.unity`.
-2. Войдите в Play mode.
-3. В OnGUI-панели переключайте режимы `Processor` / `Unity coroutine` и запускайте сценарии `Serial`, `Parallel`, `Exception`, `Abort`, `Cancel`, `Frames`.
-
-В Edit mode действия `DemoContextMenu` прокручивают processor-сценарии на 20 шагов. Frame-пример и режим Unity coroutine требуют Play mode.
-
-## Тесты
-
-В репозитории 53 EditMode-теста в `Frameworks/com.saigor33.processor.tests`. Запуск: `Window > General > Test Runner > EditMode > Run All`.
-
-## Совместимость
-
-- Пакеты поддерживают Unity 2021.3 или новее.
-- Demo-проект зафиксирован на Unity 6000.3.3f1.
-- Runtime-сборка использует `noEngineReferences: true` и не ссылается на `UnityEngine`.
-- Дополнительные пакеты для runtime не нужны. Unity Test Framework 1.4.6 используется только тестовым пакетом.
 
 ## Лицензия
 
