@@ -35,7 +35,7 @@ Frameworks/com.saigor33.processor/
 Чтобы зафиксировать версию, добавьте ревизию после пути:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.1
 ```
 
 Также можно использовать **Window > Package Manager > + > Add package from git URL...** с тем же URL.
@@ -257,16 +257,22 @@ parallel.Deinitialize();
 | Ожидание | `null`, `WaitForSeconds`, `WaitForFixedUpdate`, `AsyncOperation`, `CustomYieldInstruction` | только `null` (следующий `Move`) и вложенный `IEnumerator` |
 | `IEnumerable` | не используется | запрещён с `UnsupportedIEnumerableYieldReturnTypeException` |
 | Планирование | кадры, время, `Time.timeScale` | один `Move` за `Update`; serial — очередь, parallel — чередование |
-| Исключения | Unity логирует и останавливает корутину; снаружи не поймать | ловятся на границе процесса, сохраняются в `exception`, логируются или передаются в `onException` |
-| Стек ошибки | только stack trace исключения | плюс стек активных энумераторов |
-| `finally` при остановке | не гарантируется (`StopCoroutine` может не диспозить итератор) | гарантируется через `Dispose` |
+| Границы кадров | минимум один кадр на каждый `yield return`, включая `yield return <IEnumerator>` | новый `Move` только на `yield return null`; вложенные энумераторы и `yield break` выполняются в том же `Move`<sup>1</sup> |
+| Исключения | Unity логирует и останавливает корутину; снаружи не поймать | ловятся на границе процесса для всей цепочки вложенных энумераторов, сохраняются в `exception`, логируются или передаются в `onException` |
+| Стек ошибки | только stack trace исключения | плюс цепочка активных энумераторов в `exception.Data["FullProcessStackTrace"]`<sup>2</sup> |
+| `finally`/`using` при остановке | не гарантируется (`StopCoroutine` может не диспозить итератор) | гарантированная очистка ресурсов через `Dispose` при отмене, abort и ошибке |
 | Ошибки в `finally` | обычно теряются в логе Unity | агрегируются с исходной ошибкой |
 | Отмена | `StopCoroutine`/`StopAllCoroutines` | `RequestCancel`, `ICancellationToken`, abort |
 | Состояние | только handle `Coroutine` | `state`, `isFailed`, `exception`, очередь |
+| Время жизни | останавливается при деактивации GameObject или уничтожении `MonoBehaviour` | не привязан к `MonoBehaviour`; работает, пока драйвер вызывает `Update()`, переживает деактивацию, завершается при завершении, ошибке, отмене или `Deinitialize()` |
 | Тесты | обычно PlayMode | детерминированные EditMode-тесты с ручным `Move()` |
 | Потоки | главный поток | главный поток, кооперативно |
 
 Главное практическое отличие: здесь вы сами управляете шагом выполнения и получаете явный результат процесса, поэтому поведение воспроизводимо в тестах и не зависит от внутреннего планировщика Unity.
+
+<sup>1</sup> Каждый шаг Demo-сценария `Frames` логируется как `Frame #{Time.frameCount}:{message}`. Unity возобновляет корутину на следующем кадре после любого yield, даже если вложенная корутина завершилась сразу.
+
+<sup>2</sup> Обычный stack trace содержит только упавший метод. Полная цепочка всегда лежит в `exception.Data["FullProcessStackTrace"]`; напечатать её должен кастомный `IDefaultExceptionLogger` или обработчик `onException`.
 
 ## Ограничения
 

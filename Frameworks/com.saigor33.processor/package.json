@@ -1,7 +1,7 @@
 {
   "name": "com.saigor33.processor",
   "displayName": "Processor",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "unity": "2021.3",
   "description": "Deterministic IEnumerator-based process scheduler with serial and parallel processors.",
   "license": "MIT",

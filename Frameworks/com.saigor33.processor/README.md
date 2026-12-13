@@ -35,7 +35,7 @@ Add the package to the consumer project's `Packages/manifest.json`:
 To pin a version, add a revision after the path:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.1
 ```
 
 You can also use **Window > Package Manager > + > Add package from git URL...** with the same URL.
@@ -257,16 +257,22 @@ parallel.Deinitialize();
 | Waiting | `null`, `WaitForSeconds`, `WaitForFixedUpdate`, `AsyncOperation`, `CustomYieldInstruction` | only `null` (next `Move`) and a nested `IEnumerator` |
 | `IEnumerable` | not used | rejected with `UnsupportedIEnumerableYieldReturnTypeException` |
 | Scheduling | frames, time, `Time.timeScale` | one `Move` per `Update`; serial — queue, parallel — interleaving |
-| Exceptions | Unity logs and stops the coroutine; cannot be caught outside | caught at the process boundary, stored in `exception`, logged or passed to `onException` |
-| Error stack | exception stack trace only | plus the active enumerator stack |
-| `finally` on stop | not guaranteed (`StopCoroutine` may not dispose the iterator) | guaranteed through `Dispose` |
+| Frame boundaries | at least one frame per `yield return`, including `yield return <IEnumerator>` | a new `Move` only on `yield return null`; nested enumerators and `yield break` run in the same `Move`<sup>1</sup> |
+| Exceptions | Unity logs and stops the coroutine; cannot be caught outside | caught at the process boundary for the whole nested enumerator chain, stored in `exception`, logged or passed to `onException` |
+| Error stack | exception stack trace only | plus the active enumerator chain in `exception.Data["FullProcessStackTrace"]`<sup>2</sup> |
+| `finally`/`using` on stop | not guaranteed (`StopCoroutine` may not dispose the iterator) | guaranteed resource cleanup through `Dispose` on cancel, abort, and failure |
 | Errors in `finally` | usually lost in the Unity log | aggregated with the original error |
 | Cancellation | `StopCoroutine`/`StopAllCoroutines` | `RequestCancel`, `ICancellationToken`, abort |
 | State | only the `Coroutine` handle | `state`, `isFailed`, `exception`, queue |
+| Lifetime | stops when the GameObject is deactivated or the `MonoBehaviour` is destroyed | not bound to a `MonoBehaviour`; runs while a driver calls `Update()`, survives deactivation, ends on completion, failure, cancel, or `Deinitialize()` |
 | Tests | usually PlayMode | deterministic EditMode tests with manual `Move()` |
 | Threads | main thread | main thread, cooperative |
 
 The main practical difference is control: you manage each execution step and get an explicit process result, so behavior is reproducible in tests and independent of Unity's internal coroutine scheduler.
+
+<sup>1</sup> Every step of the demo `Frames` scenario is logged as `Frame #{Time.frameCount}:{message}`. Unity resumes a coroutine on a later frame after any yield, even when the nested coroutine completes immediately.
+
+<sup>2</sup> The regular stack trace contains only the failing method. The full chain is always stored in `exception.Data["FullProcessStackTrace"]`; a custom `IDefaultExceptionLogger` or an `onException` handler must print it.
 
 ## Limitations
 

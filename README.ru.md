@@ -231,7 +231,7 @@ public sealed class UnityExceptionLogger : IDefaultExceptionLogger
 Используйте **Window > Package Manager > + > Add package from git URL...** с зафиксированной версией:
 
 ```text
-https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.0
+https://github.com/saigor33/Frameworks.Processor.git?path=Frameworks/com.saigor33.processor#v2.1.1
 ```
 
 ## Структура репозитория

@@ -5,6 +5,14 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 проект следует [семантическому версионированию](https://semver.org/lang/ru/).
 
+## [2.1.1] - 2026-12-13
+
+### Изменено
+
+- README репозитория перестроен как обзор: как это работает, отличия от Unity coroutines, пример разбиения по кадрам, быстрый старт, установка с закреплённой версией и структура репозитория.
+- В таблицу отличий добавлены строки о границах кадров и времени жизни.
+- Уточнено, что исключения ловятся для всей цепочки вложенных энумераторов, а полный стек лежит в `exception.Data["FullProcessStackTrace"]`.
+
 ## [2.1.0] - 2026-12-12
 
 ### Изменено
@@ -37,6 +45,7 @@
 - Полный стек энумераторов в `exception.Data["FullProcessStackTrace"]`.
 - EditMode-тесты и Demo-проект.
 
+[2.1.1]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v2.1.1
 [2.1.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v2.1.0
 [2.0.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v2.0.0
 [1.0.0]: https://github.com/saigor33/Frameworks.Processor/releases/tag/v1.0.0
